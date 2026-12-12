@@ -712,3 +712,13 @@ body.screen-open #menu { overflow: hidden; }
 #binds-warn:empty { display: none; }
 #binds-warn { color: #c4231f; margin-top: 12px; }
 @media (max-width: 520px) { .binds { grid-template-columns: 1fr; } .bind { grid-template-columns: 1fr 80px 80px; } }
+
+/* big top-centre match clock */
+#topclock { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; z-index: 3; }
+#topclock b { display: block; min-width: 136px; text-align: center; font-size: 40px; line-height: 1; font-weight: 900; font-stretch: 115%; letter-spacing: -0.5px; color: var(--k); background: var(--y); border: 3px solid var(--k); border-bottom: 6px solid var(--tc, var(--k)); border-radius: 12px; box-shadow: 4px 4px 0 var(--k); padding: 6px 16px 4px; font-variant-numeric: tabular-nums; }
+#topclock small { margin-top: 7px; font: 700 11px 'Space Mono', monospace; letter-spacing: 1.6px; color: #fff; background: var(--k); padding: 3px 10px; border-radius: 6px; white-space: nowrap; }
+#topclock small:empty { display: none; }
+#topclock.warm b { background: #fff; }
+#topclock.urgent b { background: #e0322f; color: #fff; animation: tcpulse 1s ease-in-out infinite; }
+@keyframes tcpulse { 50% { transform: scale(1.08); } }
+#hud.kc #topclock { display: none !important; }

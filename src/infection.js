@@ -1,15 +1,14 @@
 // INFECTION: survivors (team A) against the infected (team B). When the round goes live the host
 // picks the first infected; anyone they kill turns. The infected are faster and tougher, fight with
 // claws (the knife) and can still blink; survivors keep their guns and grenades.
-// An infected player who is killed is OUT for the rest of the round (no respawn) and spectates.
-// Survivors win by wiping out every infected player, or by having anyone still human when the clock
-// runs out; the infected win by turning everyone.
+// Call of Duty style: the infected respawn every time they die. Survivors win if anyone is still
+// human when the clock runs out; the infected win by turning everyone.
 // Team changes are host decisions and travel with the roster like any other team change.
 import { TEAMS } from './modes.js';
 import { sfx } from './audio.js';
 
-// Infected don't respawn, so they are tanky: patient zero (the alpha) most of all.
-export const ZOMBIE = { hp: 300, alphaHp: 1500, speed: 1.16, regen: 4 };
+// Infected respawn, so they are only a little tougher than survivors; patient zero a bit more.
+export const ZOMBIE = { hp: 130, alphaHp: 200, speed: 1.14, respawn: 2.5, regen: 2 };
 
 export class Infection {
   constructor(game) { this.g = game; this.started = false; this.lastAlert = 0; }
@@ -20,14 +19,14 @@ export class Infection {
   maxHp(p) { return this.isZombie(p) ? (p.alpha ? ZOMBIE.alphaHp : ZOMBIE.hp) : 0; }
   speedMul(p) { return this.isZombie(p) ? ZOMBIE.speed : 1; }
   regenMul(p) { return this.isZombie(p) ? ZOMBIE.regen : 1; }   // infected heal fast once they break off
-  respawnTime(p) { return 0; }   // survivors who turn come back after the normal delay; killed infected never do
+  respawnTime(p) { return this.isZombie(p) ? ZOMBIE.respawn : 0; }   // 0 = the normal delay (a survivor who just turned)
   spawnPool() { return this.g.map.spawns; }
-  counts() {   // B counts only infected still in the round (not killed)
+  counts() {
     const c = { A: 0, B: 0 };
-    for (const p of this.g.players.values()) if (p.team && !p.afk && !(p.team === 'B' && p.out)) c[p.team]++;
+    for (const p of this.g.players.values()) if (p.team && !p.afk) c[p.team]++;
     return c;
   }
-  _resetOut() { for (const p of this.g.players.values()) { p.out = false; p.lastStand = false; p.alpha = false; } }
+  _resetOut() { for (const p of this.g.players.values()) { p.lastStand = false; p.alpha = false; } }
 
   // host: every player needs a side; never rebalance (the horde grows on purpose)
   // Before the outbreak everyone is human (bots are created with an A/B split, so fix that up);
@@ -57,8 +56,7 @@ export class Infection {
     const g = this.g;
     const pool = [...g.players.values()].filter(p => !p.afk);
     if (pool.length < 2) { this.started = true; return; }
-    // the rule sets the minimum; bigger lobbies get roughly one patient zero per five players
-    const n = Math.min(pool.length - 1, Math.max(1, g.rules.limit || 1, Math.round(pool.length / 5)));
+    const n = Math.min(pool.length - 1, Math.max(1, (g.rules.limit || 1) + (pool.length >= 10 ? 1 : 0)));
     for (let i = 0; i < n; i++) {
       const j = Math.floor(Math.random() * pool.length);
       const p = pool.splice(j, 1)[0];
@@ -73,7 +71,7 @@ export class Infection {
 
   _announceZero(p) {
     const g = this.g;
-    if (p.isLocal) { g.hud.announce('YOU ARE PATIENT ZERO', `${ZOMBIE.alphaHp} HP · claw the survivors · die and you are out`); sfx.streak(); }
+    if (p.isLocal) { g.hud.announce('YOU ARE PATIENT ZERO', 'Claw the survivors · everyone you kill joins you'); sfx.streak(); }
     else g.hud.feedText(`${p.name} is patient zero!`, TEAMS.B.color);
   }
 
@@ -87,14 +85,6 @@ export class Infection {
   onDeath(v, k, msg) {
     const g = this.g;
     if (g.match.phase !== 'play') return;
-    if (v.team === 'B') {
-      // a killed infected player is out until the next round
-      v.out = true; v.respawnAt = Infinity;
-      if (v.isLocal) g.hud.announce('ELIMINATED', 'You are out until the next round');
-      else g.hud.feedText(`${v.name} is out`, TEAMS.A.color);
-      if (g.isHost) this._checkWipe();
-      return;
-    }
     if (v.team === 'A') {
       // a survivor fell: they turn
       if (k && k.team === 'B') k.score += 50;   // infection bonus on top of the kill
@@ -114,15 +104,6 @@ export class Infection {
     }
   }
 
-  // host: every infected player is out and someone is still human -> survivors win
-  _checkWipe() {
-    const g = this.g;
-    if (!this.started || g.match.phase !== 'play') return;
-    const c = this.counts();
-    const anyInfected = [...g.players.values()].some(p => p.team === 'B' && !p.afk);
-    if (anyInfected && c.B === 0 && c.A > 0) g._endRound({ winnerTeam: 'A' });
-  }
-
   _lastSurvivor(p) {
     const g = this.g;
     p.lastStand = true;
@@ -135,9 +116,7 @@ export class Infection {
     const g = this.g;
     if (g.match.phase === 'play' && this.started) {
       const c = this.counts();
-      const anyInfected = [...g.players.values()].some(p => p.team === 'B' && !p.afk);
-      if (!anyInfected && c.A > 1) this._pickPatientZero();
-      else this._checkWipe();
+      if (c.B === 0 && c.A > 1) this._pickPatientZero();
     }
   }
 
@@ -148,7 +127,15 @@ export class Infection {
 
   hudMatch(L) {
     const c = this.counts();
-    return { scoreA: c.A, scoreB: c.B, killLimit: 0, teamsLabel: 'REMAINING' };
+    return { scoreA: c.A, scoreB: c.B, killLimit: 0, teamsLabel: 'ALIVE' };
+  }
+
+  // big top-centre clock caption
+  clockLabel(L) {
+    const g = this.g, c = this.counts();
+    if (g.match.phase !== 'play') return null;
+    if (!this.started) return 'OUTBREAK INCOMING';
+    return L.team === 'B' ? `INFECT EVERYONE · ${c.A} LEFT` : `SURVIVE · ${c.A} HUMAN${c.A === 1 ? '' : 'S'} LEFT`;
   }
 
   // bots: the infected always know roughly where the nearest survivor is

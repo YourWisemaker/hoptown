@@ -215,6 +215,18 @@ export class Hud {
       : `<span class="off"></span><b>OFFLINE</b> ${bots} BOT${bots === 1 ? '' : 'S'} · ${String(difficulty).toUpperCase()}`);
   }
 
+  // big top-centre match clock (every mode except Plant & Defuse, which has its own bar)
+  setClock(c) {
+    const el = $('topclock');
+    if (!c) { if (el.style.display !== 'none') el.style.display = 'none'; return; }
+    if (el.style.display !== 'flex') el.style.display = 'flex';
+    this._set('tc-time', 'text', c.text);
+    this._set('tc-label', 'text', c.label || '');
+    this._cls(el, 'urgent', !!c.urgent);
+    this._cls(el, 'warm', !!c.warm);
+    if (c.tone) el.style.setProperty('--tc', c.tone); else el.style.removeProperty('--tc');
+  }
+
   // killcam banner + letterbox; hides the live HUD while it plays
   killcam(info) {
     const el = $('killcam');

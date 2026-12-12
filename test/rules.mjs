@@ -154,7 +154,7 @@ await run('gun', 3, async () => {
   return { checks: c, info: { ladder: lad.length } };
 });
 
-// ---------------------------------------------------------------- Infection
+// ---------------------------------------------------------------- Infection (Call of Duty style)
 await run('infect', 4, async () => {
   const { g, L, wait, until, bots } = T; const c = {};
   const all = () => [...g.players.values()];
@@ -162,52 +162,35 @@ await run('infect', 4, async () => {
   c.onePatientZero = Z().length === 1 && Z()[0].alpha === true;
   const pz = Z()[0];
   await wait(0.3);
-  c.alphaHp = pz.maxHp === 1500 && pz.weapon === 'knife';
+  c.alphaHp = pz.maxHp === 200 && pz.weapon === 'knife';
+  c.clockShown = document.getElementById('topclock').style.display === 'flex' && /SURVIVE|INFECT/.test(document.getElementById('tc-label').textContent);
   // a survivor killed by the infected turns, and comes back as infected
   const s1 = all().find(p => p.team === 'A' && p !== L && p.isBot);
   g.kill(s1, pz.id, 'knife'); await wait(0.1);
-  c.turned = s1.team === 'B' && !s1.out;
+  c.turned = s1.team === 'B';
   await until(() => s1.alive, 10);
-  c.turnedRespawns = s1.alive && s1.weapon === 'knife' && s1.maxHp === 300;
-  // killing an infected player knocks them out for the round
+  c.turnedRespawns = s1.alive && s1.weapon === 'knife' && s1.maxHp === 130;
+  // a killed infected player respawns (Call of Duty style)
   g.kill(s1, L.id, 'rifle'); await wait(0.1);
-  c.zombieOut = s1.out === true;
-  await wait(6);
-  c.zombieStaysDead = !s1.alive;
-  c.roundStillOn = g.match.phase === 'play';
-  // last infected down -> survivors win
-  g.kill(pz, L.id, 'rifle'); await wait(0.2);
-  c.wipeSurvivorsWin = g.match.phase === 'end' && g.match.winnerTeam === 'A';
-  // next round: everyone back as survivors, new patient zero, nobody out
+  c.zombieDown = !s1.alive && s1.team === 'B';
+  await until(() => s1.alive, 10);
+  c.zombieRespawns = s1.alive && s1.team === 'B';
+  g.kill(pz, L.id, 'rifle'); await wait(0.3);
+  c.roundGoesOn = g.match.phase === 'play';
+  // survivors alive at the buzzer win
+  g.match.t = 0.2; await until(() => g.match.phase === 'end', 5);
+  c.timeoutSurvivorsWin = g.match.winnerTeam === 'A';
+  // next round: everyone human again, one new patient zero
   await until(() => g.match.phase === 'warmup', 40);
-  c.warmupAllHuman = all().every(p => p.team === 'A' && !p.out);
-  await until(() => g.match.phase === 'play', 40);
-  await wait(0.3);
-  c.round2Zero = Z().length === 1 && all().every(p => !p.out) && all().filter(p => !p.afk).every(p => p.alive);
+  c.warmupAllHuman = all().every(p => p.team === 'A');
+  await until(() => g.match.phase === 'play', 40); await wait(0.3);
+  c.round2Zero = Z().length === 1;
   // infected turn everyone -> infected win
   const z = Z()[0];
   for (const s of all().filter(p => p.team === 'A')) { await until(() => s.alive, 10); if (g.match.phase !== 'play') break; g.kill(s, z.id, 'knife'); await wait(0.1); }
   c.allTurnedInfectedWin = g.match.phase === 'end' && g.match.winnerTeam === 'B';
-  // round 3: local is patient zero? either way, a dead local infected spectates
-  await until(() => g.match.phase === 'play', 60);
-  await wait(0.3);
-  if (L.team !== 'B') { g.setTeam(L, 'B'); }
-  if (!Z().some(p => p !== L)) g.setTeam(all().find(p => p.team === 'A' && p !== L), 'B');   // keep another infected in, so the round goes on
-  await until(() => L.alive, 10);
-  const killer = all().find(p => p.team === 'A');
-  const log = [];
-  const iv = setInterval(() => log.push(`${g.match.phase}${g.match.round}:${L.out ? 'O' : ''}${L.alive ? 'a' : 'd'}:${L.team}:${Z().filter(p => !p.out).length}`), 500);
-  g.kill(L, killer.id, 'rifle'); await wait(1); await until(() => !g.killcam.active, 15); await wait(0.6);
-  c.localOut = L.out === true && !L.alive;
-  c.spectating = !!(g._specState && g._specState.spec);
-  c.deathText = /Out/.test(document.getElementById('death-timer').textContent);
-  clearInterval(iv);
-  // survivors alive at the buzzer win
-  if (g.match.phase === 'play') { g.match.t = 0.2; await until(() => g.match.phase === 'end', 5); }
-  c.timeoutSurvivorsWin = g.match.winnerTeam === 'A';
-  return { checks: c, info: { death: document.getElementById('death-timer').textContent, log } };
+  return { checks: c };
 });
-
 
 // ---------------------------------------------------------------- Plant & Defuse
 await run('plant', 3, async () => {

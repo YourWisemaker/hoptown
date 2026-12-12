@@ -1731,6 +1731,18 @@ export class Game {
       ...mh, leaderKills: top ? (mh.leaderValue ? mh.leaderValue(top) : top.kills) : 0,
     });
     h.setGunGame(this.modeCtl instanceof GunGame ? this.modeCtl.hudInfo(L) : null);
+    // big top-centre clock: warmup countdown, round clock, red + ticking in the last 30 / 10 seconds
+    if (!this.plant) {
+      const m = this.match, ph = m.phase, endless = ph === 'play' && !m.roundTime;
+      const t = Math.max(0, Math.ceil(m.t));
+      const text = ph === 'end' ? 'ROUND OVER' : endless ? '∞' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+      const M = MODES[this.mode];
+      const label = ph === 'warmup' ? 'GET READY' : ph === 'end' ? '' : this.ctl('clockLabel', L)
+        || (m.killLimit ? `FIRST TO ${m.killLimit} ${this.teams ? M.limitLabel.toUpperCase() : 'KILLS'}` : 'MOST POINTS AT THE BUZZER');
+      const urgent = ph === 'play' && !endless && m.t <= 30;
+      h.setClock({ text, label, urgent, warm: ph === 'warmup', tone: this.mode === 'infect' && L.team ? TEAMS[L.team].color : null });
+      if (urgent && m.t <= 10 && t > 0 && this._lastUrgentTick !== t) { this._lastUrgentTick = t; sfx.tick(); }
+    } else h.setClock(null);
     if (L.alive) h.setSlots(this.ownedWeapons(L), !!(this.plant && this.plant.ch.s === 'carried' && this.plant.ch.c === L.id));
     if (this.plant) {
       const P = this.plant, alive = { A: [], B: [] };
