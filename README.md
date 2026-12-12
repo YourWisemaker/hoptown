@@ -29,8 +29,8 @@ A fast-movement multiplayer arena shooter that runs in the browser, built with T
   - **Team Deathmatch:** first team to 40 kills.
   - **Capture the Flag:** 3 captures wins. Dropped flags return after 15 seconds, and you can't blink while carrying the flag.
   - **Plant & Defuse:** attackers carry a charge to one of two sites and defenders stop or defuse it. One life per round, money and a buy menu between rounds, and sides swap at half time.
-  - **Gun Game:** each kill moves you up a 13-gun ladder. The last rung is the knife, and a knife kill wins. Getting knifed knocks you down a rung.
-  - **Infection:** one random player starts infected. Infected players are fast and tanky but only have knives, and each survivor they kill joins them. Survivors win if anyone is still standing when time runs out.
+  - **Gun Game:** each kill moves you up a 13-gun ladder. The last rung is the knife, and a knife kill wins. Getting knifed or killing yourself knocks you down a rung.
+  - **Infection:** one random player starts infected as patient zero (1500 HP). Infected players are fast and tanky and fight with knives, and each survivor they kill joins them. An infected player who is killed stays out for the rest of the round and spectates. Survivors win by wiping out the infected or by surviving until time runs out.
 - **HUD:** round timer, respawns, score, kill streaks, kill feed and scoreboard, plus a **minimap**:
   - Teammates are always shown.
   - Enemies appear only while you can see them.

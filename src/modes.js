@@ -5,7 +5,7 @@ export const MODES = {
   ctf: { id: 'ctf', name: 'CAPTURE THE FLAG', short: 'CTF', teams: true, limit: 3, limitLabel: 'captures', time: 420, blurb: 'Grab their flag, bring it home.' },
   plant: { id: 'plant', name: 'PLANT & DEFUSE', short: 'PLANT', teams: true, plant: true, limit: 4, limitLabel: 'rounds', time: 100, blurb: 'Attackers plant the charge at a site, defenders stop them. One life a round; earn money and buy between rounds.' },
   gun: { id: 'gun', name: 'GUN GAME', short: 'GUN', teams: false, gun: true, limit: 1, limitLabel: 'kills per gun', time: 420, blurb: 'Every kill swaps you to the next gun on the ladder. Land a knife kill on the final rung to win. Get knifed and you drop a rung.' },
-  infect: { id: 'infect', name: 'INFECTION', short: 'INFECT', teams: true, infect: true, limit: 1, limitLabel: 'first infected', time: 180, blurb: 'One player starts infected. Anyone they kill joins the horde. Survivors win if anyone is still human at the buzzer.',
+  infect: { id: 'infect', name: 'INFECTION', short: 'INFECT', teams: true, infect: true, limit: 1, limitLabel: 'first infected', time: 180, blurb: 'One tanky patient zero starts infected and everyone they kill joins the horde. Killed infected stay dead for the round. Survivors win by wiping out the infected or lasting to the buzzer.',
     teamNames: { A: 'SURVIVORS', B: 'INFECTED' }, teamColors: { A: '#4fd3ff', B: '#86ff3c' } },
 };
 export const MODE_LIST = ['ffa', 'tdm', 'ctf', 'plant', 'gun', 'infect'];

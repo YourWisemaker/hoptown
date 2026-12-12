@@ -49,6 +49,11 @@ export class GunGame {
       if (v.isLocal) { g.hud.announce('HUMILIATED', `${k.name} knifed you · back to ${WEAPONS[this.weaponOf(v)].name}`); }
       else if (k.isLocal) g.hud.feedText(`You knifed ${v.name} down a rung`, '#ffd60a');
     }
+    // suicide (own grenade, fall, ...) also drops a rung
+    if ((!k || k === v) && (!msg.k || msg.k === msg.v) && (v.gg || 0) > 0) {
+      v.gg--; v.ggK = 0;
+      if (v.isLocal) g.hud.announce('SUICIDE', `Back to ${WEAPONS[this.weaponOf(v)].name}`);
+    }
     if (!k || k === v) return;
     const wasLast = this.level(k) >= last;
     if (wasLast) {

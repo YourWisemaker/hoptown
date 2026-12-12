@@ -1489,7 +1489,7 @@ export class Game {
       if (p.blinkCd > 0 && !p.blink) p.blinkCd = Math.max(0, p.blinkCd - dt);
       if (!p.isLocal) p.bloom = Math.max(0, p.bloom - dt * 0.1);
       const mhp = p.maxHp || PLAYER.maxHealth;
-      if (p.alive && !this.plant && this.time - p.lastHurt > PLAYER.regenDelay && p.hp < mhp) p.hp = Math.min(mhp, p.hp + PLAYER.regenRate * dt);
+      if (p.alive && !this.plant && this.time - p.lastHurt > PLAYER.regenDelay && p.hp < mhp) p.hp = Math.min(mhp, p.hp + PLAYER.regenRate * (this.ctl('regenMul', p) || 1) * dt);
       if (!p.alive && this.match.phase !== 'end' && (this.time >= p.respawnAt || this.match.phase === 'warmup') && !(p.isLocal && this.killcam.active && this.match.phase === 'play')) this.spawn(p);
     }
 
@@ -1615,7 +1615,7 @@ export class Game {
     const L = this.local, v = this.view, cam = this.camera;
     const baseFov = this.settings.fov || 75;
     this.kcDriving = false;
-    if (this.killcam.active && this.killcam.update(dt, cam) === true) { this.kcDriving = true; this.scoped = false; }
+    if (this.killcam.active && this.killcam.update(dt, cam) === true) { this.kcDriving = true; this.scoped = false; if (this.deathCam) this.deathCam.t = 9; }   // the killcam already showed the death
     else if (L.alive) {
       const a = this.acc / SIM_DT;
       const p = [0, 1, 2].map(i => L.prevPos[i] + (L.ms.pos[i] - L.prevPos[i]) * a);
@@ -1635,7 +1635,7 @@ export class Game {
       cam.fov = (baseFov + v.fovKick * (1 - v.ads)) * adsMul;
       this.vm.update(dt, { ads: v.ads > 0.5, speed: sp, onGround: L.ms.onGround, mouseDX: mdx, mouseDY: mdy, sliding: L.ms.sliding, vy: L.ms.vel[1] });
       this.deathCam = null;
-    } else if (this.plant && this._spectate(dt)) {
+    } else if ((this.plant || L.out) && this._spectate(dt)) {
       this.scoped = false;
     } else if (this.deathCam) {
       this.scoped = false;
@@ -1666,11 +1666,13 @@ export class Game {
     this.sky.position.copy(cam.position);
   }
 
-  // plant mode: after dying, ride along with a living teammate (click cycles)
+  // plant mode / knocked out of an infection round: ride along with a living player (click cycles).
+  // Plant follows teammates; an eliminated infected player can watch anyone still alive.
   _spectate(dt) {
-    const P = this.plant, L = this.local, cam = this.camera;
+    const P = this.plant || (this._specState = this._specState || { spec: null, specAv: null, joinedLate: false }), L = this.local, cam = this.camera;
+    if (this.killcam.active) return false;
     if (this.deathCam && this.deathCam.t < 2.2 && !P.joinedLate) { if (P.specAv) { P.specAv.root.visible = true; P.specAv = null; } return false; }
-    const mates = [...this.players.values()].filter(p => p !== L && p.alive && !p.afk && p.team === L.team);
+    const mates = [...this.players.values()].filter(p => p !== L && p.alive && !p.afk && (!this.plant || p.team === L.team));
     if (!mates.length) { if (P.specAv) { P.specAv.root.visible = true; P.specAv = null; } P.spec = null; return false; }
     let t = this.players.get(P.spec);
     if (!t || !t.alive || this.input.clickL) {
@@ -1750,6 +1752,9 @@ export class Game {
         const sp = this.plant.spec && this.players.get(this.plant.spec);
         h.death(this.plant.joinedLate ? null : (k ? k.name : ''), k ? k.color : '#fff', sp ? `Spectating ${sp.name} · click to switch` : 'Out until next round');
         if (this.plant.joinedLate) h.center('NEXT ROUND');
+      } else if (L.out) {
+        const st = this._specState, sp = st && st.spec && this.players.get(st.spec);
+        h.death(k ? k.name : '', k ? k.color : '#fff', sp && sp.alive ? `Out this round · spectating ${sp.name} · click to switch` : 'Out until the next round');
       } else h.death(k ? k.name : '', k ? k.color : '#fff', L.respawnAt - this.time);
     } else h.death(null);
     if (this.match.phase === 'warmup') h.center(Math.ceil(this.match.t) > 0 ? String(Math.ceil(this.match.t)) : '');
