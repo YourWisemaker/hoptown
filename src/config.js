@@ -40,6 +40,16 @@ export const MOVE = {
   slideCooldown: 0.9,
   slideMaxTime: 1.1,
   jumpPadVel: 15.5,
+  // wall-running: jump next to a tall wall while moving fast and holding forward
+  wallRunMinSpeed: 6.2,
+  wallRunSpeed: 10.5,     // speed the run settles toward along the wall
+  wallRunTime: 1.35,      // seconds before you peel off
+  wallRunGravity: 0.22,   // fraction of gravity while running
+  wallRunMaxFall: 2.2,
+  wallJumpOut: 7.0,       // push away from the wall on a wall jump
+  wallJumpUp: 6.8,
+  wallJumpFwd: 1.6,
+  coyoteTime: 0.11,       // grace period to jump after running off a ledge
 };
 
 export const WEAPONS = {

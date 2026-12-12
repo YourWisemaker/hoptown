@@ -314,7 +314,7 @@ export class Bot {
     if (this.crouchHold > 0) { this.crouchHold -= dt; inp.crouch = true; }
 
     // convert move intent (in moveYaw frame) to the movement yaw
-    inp.yaw = moveYaw; inp.fwd = fwd; inp.right = right; inp.speedMul = g.speedMulOf(p);
+    inp.yaw = moveYaw; inp.fwd = fwd; inp.right = right; inp.speedMul = g.speedMulOf(p); inp.noWall = true;
     stepMovement(ms, inp, dt, g.world);
   }
 }

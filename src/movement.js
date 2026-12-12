@@ -9,6 +9,8 @@ export function makeMoveState(pos = [0, 0, 0]) {
     sliding: false, slideTime: 0, slideCd: 0, slideArmed: false,
     jumpsLeft: 1, jumpPrev: false, crouchPrev: false,
     landedAt: 0, events: [],
+    airTime: 0, groundJumped: false, kickT: 0,
+    wallRun: false, wallN: null, wallT: 0, wallSide: 0, lastWall: null, wallKicked: null,
   };
 }
 
@@ -23,6 +25,32 @@ function boxOf(s, min = tmpMin, max = tmpMax, h = s.height) {
   max[0] = s.pos[0] + r; max[1] = s.pos[1] + h; max[2] = s.pos[2] + r;
   return [min, max];
 }
+
+// Is there a tall wall right next to the player? Returns its outward normal [nx, nz] or null.
+// Probes a thin slab on each side from knee to head height, so crates and rails do not count.
+const wMin = [0, 0, 0], wMax = [0, 0, 0];
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+function wallNear(s, world, prefer) {
+  const r = PLAYER.radius, reach = 0.14;
+  let best = null, bestScore = -Infinity;
+  for (const [ax, az] of SIDES) {
+    // slab just outside the player box on this side
+    wMin[0] = ax > 0 ? s.pos[0] + r : ax < 0 ? s.pos[0] - r - reach : s.pos[0] - r * 0.6;
+    wMax[0] = ax > 0 ? s.pos[0] + r + reach : ax < 0 ? s.pos[0] - r : s.pos[0] + r * 0.6;
+    wMin[2] = az > 0 ? s.pos[2] + r : az < 0 ? s.pos[2] - r - reach : s.pos[2] - r * 0.6;
+    wMax[2] = az > 0 ? s.pos[2] + r + reach : az < 0 ? s.pos[2] - r : s.pos[2] + r * 0.6;
+    wMin[1] = s.pos[1] + 0.35; wMax[1] = s.pos[1] + 0.55;
+    if (!world.overlaps(wMin, wMax)) continue;
+    wMin[1] = s.pos[1] + 1.25; wMax[1] = s.pos[1] + 1.45;
+    if (!world.overlaps(wMin, wMax)) continue;
+    // the wall's normal points back at the player
+    const n = [-ax, -az];
+    const score = prefer ? -(prefer[0] * ax + prefer[1] * az) : 0;
+    if (score > bestScore) { bestScore = score; best = n; }
+  }
+  return best;
+}
+const sameWall = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
 
 function accelerate(vel, wx, wz, wishSpeed, accel, dt) {
   const cur = vel[0] * wx + vel[2] * wz;
@@ -72,12 +100,45 @@ export function stepMovement(s, inp, dt, world) {
     if (!world.overlaps(mn, mx)) { s.crouching = false; s.height = PLAYER.height; }
   }
 
+  // --- wall-run bookkeeping (before jumps so a jump can kick off the wall)
+  s.airTime = s.onGround ? 0 : s.airTime + dt;
+  s.kickT = s.onGround ? 0 : Math.max(0, s.kickT - dt);
+  if (s.onGround) { s.groundJumped = false; s.lastWall = null; s.wallKicked = null; }
+  const canWall = !inp.noWall && !s.onGround && !s.onLadder;
+  const wall = canWall ? wallNear(s, world, s.wallRun ? [s.wallN[0], s.wallN[1]] : null) : null;
+  if (s.wallRun) {
+    const keep = wall && sameWall(wall, s.wallN) && inp.fwd > 0 && !inp.crouch && s.wallT < MOVE.wallRunTime && hspeed > 3.5;
+    if (!keep) { s.wallRun = false; s.lastWall = s.wallN; s.events.push('wallrunEnd'); }
+  } else if (wall && canWall && inp.fwd > 0 && !inp.crouch && hspeed > MOVE.wallRunMinSpeed && s.airTime > 0.08 && s.vel[1] < 7.5 && !sameWall(wall, s.lastWall)) {
+    // run only when moving along the wall, not straight into it
+    const into = -(s.vel[0] * wall[0] + s.vel[2] * wall[1]) / hspeed;
+    const look = -(fx * wall[0] + fz * wall[1]);
+    if (into < 0.8 && look < 0.9) {
+      s.wallRun = true; s.wallN = wall; s.wallT = 0;
+      // which side of the view the wall is on, for camera tilt (+1 = right)
+      s.wallSide = (rx * -wall[0] + rz * -wall[1]) > 0 ? 1 : -1;
+      s.vel[1] = Math.max(s.vel[1] * 0.35, 1.4);
+      s.jumpsLeft = 1;
+      s.events.push('wallrun');
+    }
+  }
+
   // --- jumping
   let jumped = false;
-  if (inp.jump && s.onGround) {
-    s.vel[1] = MOVE.jumpVel; s.onGround = false; s.jumpsLeft = 1; jumped = true;
+  const coyote = !s.onGround && !s.groundJumped && s.airTime < MOVE.coyoteTime && s.vel[1] <= 0.5 && !s.wallRun;
+  if ((inp.jump && s.onGround) || (jumpPressed && coyote)) {
+    s.vel[1] = MOVE.jumpVel; s.onGround = false; s.jumpsLeft = 1; jumped = true; s.groundJumped = true;
     if (s.sliding) { s.sliding = false; }
     s.events.push('jump');
+  } else if (jumpPressed && (s.wallRun || (wall && s.jumpsLeft === 0 && !sameWall(wall, s.wallKicked)))) {
+    // wall jump: kick away from the wall, keep most of the run speed, refresh the double jump
+    const n = s.wallRun ? s.wallN : wall;
+    s.vel[0] += n[0] * MOVE.wallJumpOut + (wl > 0 ? wx * MOVE.wallJumpFwd : 0);
+    s.vel[2] += n[1] * MOVE.wallJumpOut + (wl > 0 ? wz * MOVE.wallJumpFwd : 0);
+    s.vel[1] = Math.max(s.vel[1], MOVE.wallJumpUp);
+    s.lastWall = n; s.wallKicked = n; s.wallRun = false; s.kickT = 0.45;
+    s.jumpsLeft = 1; s.groundJumped = true;
+    s.events.push('walljump');
   } else if (jumpPressed && !s.onGround && s.jumpsLeft > 0) {
     s.jumpsLeft = 0;
     s.vel[1] = Math.max(s.vel[1], MOVE.doubleJumpVel);
@@ -111,7 +172,7 @@ export function stepMovement(s, inp, dt, world) {
   } else if (wl > 0) {
     accelerate(s.vel, wx, wz, MOVE.airWishCap, MOVE.airAccel, dt);
     // gentle air control when holding forward without strafing
-    if (inp.fwd > 0 && Math.abs(inp.right) < 0.01) {
+    if (inp.fwd > 0 && Math.abs(inp.right) < 0.01 && s.kickT <= 0) {
       const sp = Math.hypot(s.vel[0], s.vel[2]);
       if (sp > 0.5) {
         const dot = (s.vel[0] * wx + s.vel[2] * wz) / sp;
@@ -123,6 +184,19 @@ export function stepMovement(s, inp, dt, world) {
         }
       }
     }
+  }
+
+  // --- wall-run: hold speed along the wall, stick to it, fall slowly
+  if (s.wallRun) {
+    s.wallT += dt;
+    const n = s.wallN;
+    const vn = s.vel[0] * n[0] + s.vel[2] * n[1];
+    s.vel[0] -= n[0] * (vn + 0.6); s.vel[2] -= n[1] * (vn + 0.6);   // remove push-off, press lightly in
+    // run direction: along the wall, whichever way the view points
+    let tx = -n[1], tz = n[0];
+    if (tx * fx + tz * fz < 0) { tx = -tx; tz = -tz; }
+    const along = s.vel[0] * tx + s.vel[2] * tz;
+    if (along < MOVE.wallRunSpeed) { const a = Math.min(MOVE.wallRunSpeed - along, 14 * dt); s.vel[0] += tx * a; s.vel[2] += tz * a; }
   }
 
   // --- ladders: push toward the ladder to climb, away to let go, nothing to hang
@@ -141,7 +215,10 @@ export function stepMovement(s, inp, dt, world) {
   }
 
   // --- gravity
-  if ((!s.onGround || jumped) && !s.onLadder) s.vel[1] -= MOVE.gravity * dt;
+  if ((!s.onGround || jumped) && !s.onLadder) {
+    s.vel[1] -= MOVE.gravity * (s.wallRun ? MOVE.wallRunGravity : 1) * dt;
+    if (s.wallRun && s.vel[1] < -MOVE.wallRunMaxFall) s.vel[1] = -MOVE.wallRunMaxFall;
+  }
 
   // --- clamp horizontal speed
   const hs = Math.hypot(s.vel[0], s.vel[2]);
@@ -193,7 +270,7 @@ export function stepMovement(s, inp, dt, world) {
     const snap = world.sweepAxis(t0, t1, 1, -PLAYER.stepHeight);
     if (snap.hit) { useMin[1] = t0[1]; useMax[1] = t1[1]; s.onGround = true; s.vel[1] = 0; }
   }
-  if (s.onGround) s.jumpsLeft = 1;
+  if (s.onGround) { s.jumpsLeft = 1; if (s.wallRun) { s.wallRun = false; s.events.push('wallrunEnd'); } }
 
   s.pos[0] = useMin[0] + PLAYER.radius;
   s.pos[1] = useMin[1];
@@ -204,7 +281,7 @@ export function stepMovement(s, inp, dt, world) {
     if (s.pos[0] > p.min[0] && s.pos[0] < p.max[0] && s.pos[2] > p.min[2] && s.pos[2] < p.max[2] &&
         s.pos[1] >= p.min[1] - 0.05 && s.pos[1] < p.max[1] + 0.3) {
       s.vel[0] = p.vel[0]; s.vel[1] = p.vel[1]; s.vel[2] = p.vel[2];
-      s.onGround = false; s.jumpsLeft = 1; s.sliding = false;
+      s.onGround = false; s.jumpsLeft = 1; s.sliding = false; s.wallRun = false;
       s.events.push('pad');
     }
   }

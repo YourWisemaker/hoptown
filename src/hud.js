@@ -80,6 +80,7 @@ export class Hud {
       <li>${kb('jump')} jump · tap again in air = <b>double jump</b> · hold to <b>bunny hop</b></li>
       <li>${kb('crouch')} while running = <b>slide</b> (speed boost). Jump out of a slide to keep it</li>
       <li>${kb('left')}/${kb('right')} + mouse turn in the air = <b>air strafe</b> for more speed</li>
+      <li>Jump along a tall wall holding ${kb('forward')} = <b>wall run</b> · ${kb('jump')} to <b>wall jump</b> (refreshes your double jump)</li>
       <li>${kb('grenade')} <b>Frag grenade</b> · blast knocks you back</li>
       <li>${kb('blink')} <b>Blink</b> · throw the disc, press ${kb('blink')} again to <b>teleport</b> to it</li>
       <li>${kb('quickknife')} <b>Quick knife</b> · very close range · one hit = one kill</li>

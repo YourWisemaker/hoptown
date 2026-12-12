@@ -1584,6 +1584,8 @@ export class Game {
         if ((p.ms.landSpeed || 0) > 7) this.effects.dust(p.ms.pos, this.map.env.dust || '#cbbf9f', Math.min(10, Math.round((p.ms.landSpeed || 0) / 2)), 1.8);
       }
       else if (e === 'slide') { sfx.slide(pos); this.effects.dust(p.ms.pos, this.map.env.dust || '#cbbf9f', 5, 2.2, 0.3); }
+      else if (e === 'wallrun') { sfx.wallrun(pos); p.stepAcc = 0; }
+      else if (e === 'walljump') { sfx.walljump(pos); const n = p.ms.lastWall || [0, 0]; this.effects.dust([p.ms.pos[0] - n[0] * 0.4, p.ms.pos[1] + 0.9, p.ms.pos[2] - n[1] * 0.4], this.map.env.dust || '#cbbf9f', 6, 1.6, 0.3); }
       else if (e === 'pad') { sfx.pad(pos || p.ms.pos); this.effects.ring([p.ms.pos[0], p.ms.pos[1] + 0.3, p.ms.pos[2]], '#7ff8ff', !p.isLocal); }
     }
     // footsteps (+ a trail of dust while sliding fast)
@@ -1592,6 +1594,9 @@ export class Game {
     if (p.ms.onGround && !p.ms.sliding && sp > 2) {
       p.stepAcc = (p.stepAcc || 0) + sp * SIM_DT;
       if (p.stepAcc > 2.4) { p.stepAcc = 0; sfx.step(pos); }
+    } else if (p.ms.wallRun) {
+      p.stepAcc = (p.stepAcc || 0) + sp * SIM_DT;
+      if (p.stepAcc > 2.0) { p.stepAcc = 0; sfx.wallstep(pos); }
     }
   }
 
@@ -1609,7 +1614,8 @@ export class Game {
       v.step *= Math.exp(-dt * 14);
       cam.position.set(p[0], p[1] + v.eyeH - v.land + v.step, p[2]);
       const sp = Math.hypot(L.ms.vel[0], L.ms.vel[2]);
-      v.roll += ((L.ms.sliding ? 0.06 : 0) - v.roll) * Math.min(1, dt * 8);
+      const rollTo = L.ms.wallRun ? 0.15 * L.ms.wallSide : L.ms.sliding ? 0.06 : 0;
+      v.roll += (rollTo - v.roll) * Math.min(1, dt * (L.ms.wallRun ? 7 : 8));
       v.fovKick += (Math.max(0, sp - 8) * 0.9 - v.fovKick) * Math.min(1, dt * 4);
       cam.rotation.set(v.pitch + v.recoil, v.yaw + v.recoilYaw, v.roll);
       const Wc = WEAPONS[L.weapon];
