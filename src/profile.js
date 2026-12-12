@@ -4,6 +4,7 @@
 // rest of the game. Export / import codes let players back their progress up meanwhile.
 import { SKINS, FINISHES, ACHIEVEMENTS, GUN_UNLOCKS, levelFromXp, xpToNext } from './cosmetics.js';
 import { WEAPONS } from './config.js';
+import { ATT_BY_ID, attachmentsFor } from './attachments.js';
 
 const KEY = 'hoptown.profile';
 export const XP = { kill: 100, head: 25, knife: 50, streak: 25, objective: 150, capture: 250, infect: 100, survive: 300, match: 250, win: 500, podium: 150 };
@@ -50,7 +51,12 @@ class Profile {
     this.save();
   }
   attachments(gun) { return { ...(this.d.equip.att[gun] || {}) }; }
-  setAttachment(gun, slot, id) { const a = this.d.equip.att[gun] = this.d.equip.att[gun] || {}; if (id) a[slot] = id; else delete a[slot]; this.save(); }
+  setAttachment(gun, slot, id) {
+    if (id && (!ATT_BY_ID[id] || ATT_BY_ID[id].slot !== slot || this.gunKills(gun) < ATT_BY_ID[id].kills)) return;
+    const a = this.d.equip.att[gun] = this.d.equip.att[gun] || {};
+    if (id) a[slot] = id; else delete a[slot];
+    this.save();
+  }
   gunKills(id) { return this.d.gunKills[id] || 0; }
   achProgress(a) { return Math.min(1, this.stat(a.stat) / a.goal); }
   isNew(id) { return !this.d.seen[id]; }
@@ -93,14 +99,18 @@ class Profile {
     if (e.wallbang) this._bump('wallbangKills');
     if (e.dist >= 40) this._bump('longKills');
     if (e.weapon === 'sniper' || e.weapon === 'dmr') this._bump('marksmanKills');
-    if (e.weapon) this.d.gunKills[e.weapon] = (this.d.gunKills[e.weapon] || 0) + 1;
+    const attGot = [];
+    if (e.weapon) {
+      const n = this.d.gunKills[e.weapon] = (this.d.gunKills[e.weapon] || 0) + 1;
+      for (const a of attachmentsFor(e.weapon)) if (a.kills === n) attGot.push({ name: a.name, desc: `New attachment for the ${WEAPONS[e.weapon].name} · equip it in the Armory`, label: 'ATTACHMENT UNLOCKED', icon: '⚙' });
+    }
     if (e.streak > this.d.stats.bestStreak) this.d.stats.bestStreak = e.streak;
     this._xp(XP.kill, 'Kills');
     if (e.head) this._xp(XP.head, 'Headshots');
     if (e.weapon === 'knife') this._xp(XP.knife, 'Knife kills');
     if (e.streak >= 3) this._xp(XP.streak, 'Streaks');
     if (e.infect) { this._bump('infections'); this._xp(XP.infect, 'Infections'); }
-    const got = this._checkAch(); this.save(); return got;
+    const got = this._checkAch(); this.save(); return [...got, ...attGot];
   }
   onDeath() { if (this.session) { this._bump('deaths'); this.save(); } }
   onObjective(kind) {

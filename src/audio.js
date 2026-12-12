@@ -54,8 +54,46 @@ function tone(dest, t, dur, f0, f1, gain, type = 'sine') {
 }
 
 export const sfx = {
-  shot(weapon, pos) {
-    const d = spatial(pos, 90); if (!d) return; const t = ctx.currentTime;
+  shot(weapon, pos, suppressed = false) {
+    const d = spatial(pos, suppressed ? 35 : 90); if (!d) return; const t = ctx.currentTime;
+    if (suppressed) {   // muffled thump + action clack
+      const heavy = weapon === 'sniper' || weapon === 'dmr' || weapon === 'hcannon' || weapon === 'brute' || weapon === 'shotgun' || weapon === 'autosg';
+      noiseBurst(d, t, heavy ? 0.14 : 0.09, heavy ? 520 : 700, 0.7, heavy ? 0.55 : 0.4, 'lowpass');
+      noiseBurst(d, t + 0.01, 0.035, 3200, 2.5, 0.16);
+      tone(d, t, 0.06, heavy ? 120 : 170, 60, heavy ? 0.35 : 0.22, 'triangle');
+      return;
+    }
+    if (weapon === 'dmr') {
+      noiseBurst(d, t, 0.3, 1100, 0.6, 1.05);
+      noiseBurst(d, t, 0.1, 4200, 0.9, 0.5);
+      tone(d, t, 0.24, 150, 40, 0.8, 'triangle');
+      return;
+    }
+    if (weapon === 'autosg') {
+      noiseBurst(d, t, 0.26, 800, 0.5, 1.1);
+      noiseBurst(d, t, 0.1, 2800, 0.7, 0.5);
+      tone(d, t, 0.2, 110, 32, 0.85, 'triangle');
+      return;
+    }
+    if (weapon === 'lmg' || weapon === 'brute') {
+      const b = weapon === 'brute';
+      noiseBurst(d, t, b ? 0.2 : 0.17, b ? 1100 : 1250, 0.7, b ? 1.0 : 0.9);
+      noiseBurst(d, t, 0.08, 3600, 1.0, 0.35);
+      tone(d, t, b ? 0.15 : 0.13, b ? 130 : 140, 38, b ? 0.8 : 0.72, 'triangle');
+      return;
+    }
+    if (weapon === 'burst') {
+      noiseBurst(d, t, 0.13, 1600, 0.75, 0.85);
+      noiseBurst(d, t, 0.07, 4600, 1.0, 0.35);
+      tone(d, t, 0.1, 180, 50, 0.62, 'triangle');
+      return;
+    }
+    if (weapon === 'mpistol') {
+      noiseBurst(d, t, 0.08, 2300, 0.8, 0.6);
+      noiseBurst(d, t, 0.05, 5400, 1.0, 0.28);
+      tone(d, t, 0.06, 260, 80, 0.42, 'triangle');
+      return;
+    }
     if (weapon === 'sniper') {
       noiseBurst(d, t, 0.45, 900, 0.6, 1.2);
       noiseBurst(d, t, 0.12, 3800, 0.9, 0.5);
@@ -88,10 +126,9 @@ export const sfx = {
     }
   },
   dry() { const d = spatial(null); if (!d) return; tone(d, ctx.currentTime, 0.04, 1800, 1200, 0.2, 'square'); },
-  reload(pos, weapon = 'rifle') {
+  reload(pos, weapon = 'rifle', dur = 1.5) {
     const d = spatial(pos, 20); if (!d) return; const t = ctx.currentTime;
     if (weapon === 'shotgun') { noiseBurst(d, t, 0.05, 2200, 3, 0.3); return; }
-    const dur = { rifle: 1.85, smg: 1.6, sniper: 2.2, pistol: 1.15, hcannon: 1.55 }[weapon] || 1.5;
     noiseBurst(d, t + dur * 0.18, 0.05, 3000, 3, 0.4);            // mag out
     noiseBurst(d, t + dur * 0.62, 0.06, 2500, 3, 0.5);            // mag in
     tone(d, t + dur * 0.64, 0.03, 700, 500, 0.12, 'square');

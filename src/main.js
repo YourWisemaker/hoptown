@@ -211,14 +211,14 @@ function setMenuLoadout(lo) { loadout = validLoadout({ ...loadout, ...lo }); sto
 paintLoadout();
 initScreens({ getColor: () => color, getName: () => ($('name').value || 'Player').trim().slice(0, 16) || 'Player', getLoadout: () => loadout, setLoadout: (lo) => setMenuLoadout(lo) });
 $('name').addEventListener('input', () => paintChip());
-profile.onChange(() => { loadout = validLoadout(loadout); paintLoadout(); });
+profile.onChange(() => { loadout = validLoadout(loadout); paintLoadout(); if (game && game.local) { game.local.att = profile.d.equip.att; game.refreshAttachments(); } });
 
 function commonOpts() {
   const name = ($('name').value || 'Player').trim().slice(0, 16) || 'Player';
   store.set('name', name);
   store.set('bots', +$('bots').value);
   store.set('difficulty', DIFFICULTIES[diffIdx]);
-  return { name, color, settings, skin: profile.skin, finish: profile.finish, bots: +$('bots').value, difficulty: DIFFICULTIES[diffIdx], map: selMap, mode: selMode, rules: rulesFor(selMode), loadout: { ...loadout }, onLoadout: (lo) => setMenuLoadout(lo),
+  return { name, color, settings, skin: profile.skin, finish: profile.finish, att: profile.d.equip.att, bots: +$('bots').value, difficulty: DIFFICULTIES[diffIdx], map: selMap, mode: selMode, rules: rulesFor(selMode), loadout: { ...loadout }, onLoadout: (lo) => setMenuLoadout(lo),
     panelCursor: (open) => { if (!game || game.forceInput) return; game.cursorFree = open; if (open) { if (document.pointerLockElement) document.exitPointerLock(); } else lock(); } };
 }
 

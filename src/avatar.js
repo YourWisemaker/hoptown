@@ -1,5 +1,6 @@
 // Original blocky "hop-bot" character with a procedural, direction-aware animation rig.
 import * as THREE from 'three';
+const GUN_MODELS = ['rifle', 'pistol', 'sniper', 'smg', 'shotgun', 'hcannon', 'burst', 'dmr', 'lmg', 'autosg', 'brute', 'mpistol'];
 import { mergeByMaterial, bakeVertexColors } from './merge.js';
 import { skinById } from './cosmetics.js';
 
@@ -154,6 +155,31 @@ export class Avatar {
     this.hcannon = group(this.gunPivot);
     box(this.hcannon, 0.06, 0.1, 0.3, dark, 0, 0, -0.28);
     box(this.hcannon, 0.064, 0.03, 0.22, plate, 0, 0.055, -0.28);
+    this.burst = group(this.gunPivot);
+    box(this.burst, 0.07, 0.1, 0.58, dark, 0, 0, -0.22);
+    box(this.burst, 0.05, 0.06, 0.24, plate, 0, 0.08, -0.12);
+    box(this.burst, 0.05, 0.13, 0.07, dark, 0, -0.11, -0.14);
+    this.dmr = group(this.gunPivot);
+    box(this.dmr, 0.07, 0.1, 0.62, dark, 0, 0, -0.22);
+    box(this.dmr, 0.03, 0.03, 0.3, dark, 0, 0.01, -0.66);
+    box(this.dmr, 0.05, 0.05, 0.14, plate, 0, 0.08, -0.12);
+    box(this.dmr, 0.05, 0.12, 0.08, dark, 0, -0.1, -0.12);
+    this.lmg = group(this.gunPivot);
+    box(this.lmg, 0.09, 0.12, 0.6, dark, 0, 0, -0.22);
+    box(this.lmg, 0.05, 0.05, 0.3, dark, 0, 0.01, -0.62);
+    box(this.lmg, 0.1, 0.13, 0.14, plate, -0.02, -0.12, -0.14);
+    this.autosg = group(this.gunPivot);
+    box(this.autosg, 0.08, 0.11, 0.46, dark, 0, 0, -0.2);
+    box(this.autosg, 0.04, 0.04, 0.2, dark, 0, 0.02, -0.52);
+    const dr = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.07, 12), plate); dr.rotation.z = Math.PI / 2; dr.position.set(0, -0.13, -0.16); this.autosg.add(dr);
+    this.brute = group(this.gunPivot);
+    box(this.brute, 0.07, 0.1, 0.6, dark, 0, 0, -0.22);
+    box(this.brute, 0.075, 0.06, 0.26, mat('#7a4a2a'), 0, -0.01, -0.4);
+    box(this.brute, 0.05, 0.15, 0.08, dark, 0, -0.12, -0.12).rotation.x = 0.3;
+    this.mpistol = group(this.gunPivot);
+    box(this.mpistol, 0.05, 0.08, 0.26, dark, 0, 0, -0.26);
+    box(this.mpistol, 0.052, 0.02, 0.2, plate, 0, 0.045, -0.26);
+    box(this.mpistol, 0.035, 0.18, 0.045, dark, 0, -0.12, -0.18);
     this.knife = group(this.gunPivot);
     box(this.knife, 0.025, 0.04, 0.12, dark, 0.12, -0.05, -0.18);
     box(this.knife, 0.012, 0.05, 0.22, mat('#c9d1db', null, { metalness: 0.9, roughness: 0.2 }), 0.12, -0.04, -0.34);
@@ -252,7 +278,7 @@ export class Avatar {
 
     // ---- weapon + arms follow aim pitch
     if (st.weapon !== this.weapon) this.weapon = st.weapon;
-    for (const w of ['rifle', 'pistol', 'sniper', 'smg', 'shotgun', 'hcannon']) this[w].visible = st.weapon === w && !(this.meleeT > 0);
+    for (const w of GUN_MODELS) this[w].visible = st.weapon === w && !(this.meleeT > 0);
     this.knife.visible = st.weapon === 'knife' || this.meleeT > 0;
     this.kick = Math.max(0, this.kick - dt * 10);
     const aim = st.pitch - P.lean; // keep the gun on the aim line, compensating torso lean

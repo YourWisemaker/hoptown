@@ -1,5 +1,6 @@
 // DOM heads-up display.
 import { TEAMS } from './modes.js';
+import { SECONDARIES } from './config.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -10,6 +11,12 @@ export const ICONS = {
   smg: '<svg viewBox="0 0 56 26"><path d="M2 8h8V5h6v3h20l2-2h8v3h8v4h-8l-2 2h-6l-1 10h-6l1-10h-4l-3 6h-6l2-6H16v2h-4v-2H2z"/></svg>',
   shotgun: '<svg viewBox="0 0 84 20"><path d="M1 6h50v-2h30v4H51v2h22v4H51l-2 1H34l-3 5h-6l2-5H19l-4 3H3l2-4H1z"/></svg>',
   hcannon: '<svg viewBox="0 0 44 30"><path d="M2 3h38v9H22l-3 15h-9l3-15H8v2H5v-2H2z"/></svg>',
+  burst: '<svg viewBox="0 0 66 24"><path d="M2 8h10V5h34l3-2h6v5h9v4h-9v2H45l-3 8h-6l1-8h-7l-1 4h-7l1-4h-5l-3 5h-6l2-5H2z"/></svg>',
+  dmr: '<svg viewBox="0 0 78 24"><path d="M1 10h8l2-2h20V5h4V2h16v3h4v3h22v3H57l-2 2H44l-3 7h-5l1-7h-6l-4 6h-6l3-6H11l-2 2H1z"/></svg>',
+  lmg: '<svg viewBox="0 0 74 28"><path d="M1 8h10l2-2h30V3h6v3h24v4H49v3H38v5c0 4-3 8-9 8h-4v-13h-4l-3 7h-6l2-7h-4l-2 3H1z"/></svg>',
+  autosg: '<svg viewBox="0 0 70 26"><path d="M1 7h14l2-2h26l2-2h24v6H45v4H34v11h-9V13h-5l-3 6h-6l2-6H5l-2 2H1z"/></svg>',
+  brute: '<svg viewBox="0 0 64 26"><path d="M1 9h11l2-3h24V3h8v3h4v3h12v5H50l-2 2H36l-1 9h-8l2-9h-6l-3 6h-7l2-6H3l-2 2z"/></svg>',
+  mpistol: '<svg viewBox="0 0 44 32"><path d="M2 4h36v4h4v4h-4v1H21l-1 4h3v12h-7V17h-4l-2 9H3l3-13H2z"/></svg>',
   knife: '<svg viewBox="0 0 48 20"><path d="M2 8h14v5H2zM16 6h3v9h-3zM19 8h18c5 0 9 2 9 2s-5 3-12 3H19z"/></svg>',
   grenade: '<svg viewBox="0 0 32 32"><circle cx="15" cy="19" r="10"/><path d="M12 6h8v5h-8zM20 7l6-3 1 2-6 3z"/></svg>',
   blink: '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="16" rx="13" ry="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="3.5"/><path d="M16 1l4 6h-8zM16 31l-4-6h8z"/></svg>',
@@ -94,7 +101,7 @@ export class Hud {
     const key = list.join(',') + (charge ? '+c' : '');
     if (this._slots === key) return;
     this._slots = key; this.slotList = list;
-    const slotKey = (w) => w === 'knife' ? 3 : ['pistol', 'hcannon'].includes(w) ? 2 : 1;
+    const slotKey = (w) => w === 'knife' ? 3 : SECONDARIES.includes(w) ? 2 : 1;
     $('slots').innerHTML = list.map((w) => `<div class="slot" id="slot-${w}"><i>${slotKey(w)}</i>${ICONS[w]}</div>`).join('')
       + (charge ? `<div class="slot charge" title="You carry the charge"><i>${this.dropKey || 'X'} DROP</i>${ICONS.charge}</div>` : '');
     for (const k in this._cache) if (k.startsWith('slot-')) delete this._cache[k];
@@ -222,7 +229,7 @@ export class Hud {
 
   achievement(a) {
     const t = document.createElement('div');
-    t.className = 'toast ach'; t.innerHTML = `<i>★</i><div><small>ACHIEVEMENT UNLOCKED</small><b>${esc(a.name)}</b><span>${esc(a.desc)}</span></div>`;
+    t.className = 'toast ach'; t.innerHTML = `<i>${esc(a.icon || '★')}</i><div><small>${esc(a.label || 'ACHIEVEMENT UNLOCKED')}</small><b>${esc(a.name)}</b><span>${esc(a.desc)}</span></div>`;
     $('toasts').appendChild(t);
     setTimeout(() => t.classList.add('out'), 4200); setTimeout(() => t.remove(), 4800);
   }

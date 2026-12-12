@@ -246,14 +246,15 @@ export class Bot {
       const dist = Math.hypot(dx, dy, dz);
       if ((dist < 22 || !wp) && !(this.urgent && wp)) {
         moveYaw = Math.atan2(-dx, -dz);
-        fwd = p.weapon === 'knife' ? 1 : p.weapon === 'shotgun' ? (dist > 6 ? 1 : 0) : dist > 12 ? 0.6 : dist < 5 ? -0.6 : 0;
+        fwd = p.weapon === 'knife' ? 1 : WEAPONS[p.weapon].pellets ? (dist > 6 ? 1 : 0) : dist > 12 ? 0.6 : dist < 5 ? -0.6 : 0;
         right = this.strafe * this.d.strafe * (p.weapon === 'knife' ? 0.35 : 1);
         if (p.weapon === 'knife' && dist > 7 && ms.onGround && Math.random() < 0.02) this.wantJump = true;
         if (Math.random() < 0.003 * this.d.strafe && ms.onGround) this.crouchHold = 0.5; // slide
       }
       // weapon logic
       const lo = g.loadoutOf(p), prim = lo.primary, sec = lo.secondary;
-      const want = prim && !(prim === 'sniper' && dist < 9) && !(prim === 'shotgun' && dist > 26) ? prim : sec || (prim ? prim : 'knife');
+      const PW = prim && WEAPONS[prim];
+      const want = prim && !((PW.scope || PW.marksman) && dist < 9) && !(PW.pellets && dist > 26) ? prim : sec || (prim ? prim : 'knife');
       if (p.weapon !== want && g.time >= p.reloadUntil && !(p.weapon === sec && want === prim && p.mag[prim] === 0)) g.switchWeapon(p, want);
       if (prim && p.weapon === prim && p.mag[prim] === 0 && dist < 12 && g.time < p.reloadUntil) g.switchWeapon(p, sec);
       if (p.weapon === sec && p.mag[sec] === 0 && prim) g.switchWeapon(p, prim);
@@ -267,9 +268,9 @@ export class Bot {
       if (dist < 2.1 && g.match.phase === 'play' && g.time > this.reactUntil) {
         g.melee(p, Math.atan2(-dx, -dz), Math.atan2(dy, dh));
       } else if (g.time > this.reactUntil && this.pauseT <= 0 && yawErr < cone && pitchErr < cone && g.match.phase === 'play' && g.canShoot(p)) {
-        const W = WEAPONS[p.weapon];
+        const W = g.W(p);
         const settled = !W.scope || (g.time > this.reactUntil + 0.35 && yawErr < cone * 0.5);
-        if ((W.auto || Math.random() < 0.3) && settled) {
+        if ((W.auto || p.burstN > 0 || Math.random() < (W.marksman ? 0.18 : 0.3)) && settled) {
           const eyeNow = g.eyeOf(p);
           if (W.scope) { p.spreadAdd = this.d.snipe; g.fire(p, p.yaw, p.pitch, 1, eyeNow); p.spreadAdd = 0; }
           else { p.spreadMul = this.d.spread; g.fire(p, p.yaw, p.pitch, 0.2, eyeNow); p.spreadMul = 1; }

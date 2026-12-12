@@ -6,7 +6,7 @@ import { profile } from './profile.js';
 import { SKINS, FINISHES, ACHIEVEMENTS, RARITY, unlockText, skinById, finishById } from './cosmetics.js';
 import { Avatar } from './avatar.js';
 import { finishTex } from './viewmodel.js';
-import { renderArmory, wireArmory } from './armory.js';
+import { renderArmory, wireArmory, mountArmory, stopArmory } from './armory.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -48,7 +48,7 @@ export function close() {
   current = null;
   $('screen').hidden = true;
   document.body.classList.remove('screen-open');
-  stopPreview();
+  stopPreview(); stopArmory();
   paintChip();
 }
 
@@ -63,6 +63,7 @@ function render() {
   else if (current === 'profile') el.innerHTML = profileHtml();
   else if (current === 'armory') el.innerHTML = head('ARMORY', 'GUNS · STATS · ATTACHMENTS') + renderArmory(ctx);
   if (current === 'locker') startPreview();
+  if (current === 'armory') mountArmory(); else stopArmory();
 }
 
 // ---------------------------------------------------------------- LOCKER

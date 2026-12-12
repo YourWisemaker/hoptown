@@ -10,8 +10,8 @@ import { buyHtml, ITEM_ICONS } from './panels.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const BUY = [
-  { id: 'rifle', kind: 'gun' }, { id: 'smg', kind: 'gun' }, { id: 'shotgun', kind: 'gun' }, { id: 'sniper', kind: 'gun' },
-  { id: 'hcannon', kind: 'gun' }, { id: 'armour', name: 'ARMOUR' }, { id: 'nade', name: 'FRAG' }, { id: 'kit', name: 'DEFUSE KIT' },
+  ...['mpistol', 'hcannon', 'smg', 'autosg', 'shotgun', 'burst', 'rifle', 'brute', 'lmg', 'dmr', 'sniper'].map(id => ({ id, kind: 'gun' })),
+  { id: 'armour', name: 'ARMOUR' }, { id: 'nade', name: 'FRAG' }, { id: 'kit', name: 'DEFUSE KIT' },
 ];
 
 function signTexture(letter, color) {
@@ -289,7 +289,7 @@ export class PlantMode {
     const own = this.g.ownedWeapons(p);
     if (equip || !own.includes(p.weapon)) {
       const w = own[0];
-      if (p.weapon !== w) { p.weapon = w; p.mag[w] = WEAPONS[w].mag; if (p.isLocal) this.g.vm.setWeapon(w); }
+      if (p.weapon !== w) { p.weapon = w; p.mag[w] = this.g.W(p, w).mag; if (p.isLocal) this.g.vm.setWeapon(w); }
     }
     if (p.isLocal) this.g.hud.setSlots(own);
   }

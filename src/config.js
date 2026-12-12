@@ -91,15 +91,57 @@ export const WEAPONS = {
     mag: 7, reload: 1.55, spreadHip: 0.014, spreadAds: 0.0015, bloomPerShot: 0.024, bloomMax: 0.05,
     recoilPitch: 0.032, recoilYaw: 0.006, adsFov: 0.82, moveSpread: 0.03, airSpread: 0.06, speedMul: 0.97,
   },
+  // ---- unlockable guns (levels in cosmetics.js GUN_UNLOCKS). `anim` picks the reload/inspect style.
+  burst: {
+    id: 'burst', name: 'Triad BR', kind: 'primary', auto: false, burst: 3, burstDelay: 0.27, anim: 'rifle',
+    interval: 0.062, damage: 27, headMul: 1.75, falloffStart: 32, falloffEnd: 62, minDamage: 19,
+    mag: 24, reload: 1.95, spreadHip: 0.017, spreadAds: 0.0022, bloomPerShot: 0.0012, bloomMax: 0.01,
+    recoilPitch: 0.0052, recoilYaw: 0.0012, adsFov: 0.66, moveSpread: 0.024, airSpread: 0.05, speedMul: 0.99,
+  },
+  dmr: {
+    id: 'dmr', name: 'Warden DMR', kind: 'primary', auto: false, anim: 'rifle', marksman: true,
+    interval: 0.27, damage: 46, headMul: 2.2, falloffStart: 45, falloffEnd: 90, minDamage: 38,
+    mag: 12, reload: 2.1, spreadHip: 0.032, spreadAds: 0.0009, bloomPerShot: 0.009, bloomMax: 0.022,
+    recoilPitch: 0.017, recoilYaw: 0.003, adsFov: 0.48, moveSpread: 0.03, airSpread: 0.07, speedMul: 0.96,
+  },
+  lmg: {
+    id: 'lmg', name: 'Mauler LMG', kind: 'primary', auto: true, anim: 'rifle',
+    interval: 0.082, damage: 21, headMul: 1.5, falloffStart: 30, falloffEnd: 62, minDamage: 15,
+    mag: 75, reload: 3.3, spreadHip: 0.027, spreadAds: 0.0045, bloomPerShot: 0.0009, bloomMax: 0.02,
+    recoilPitch: 0.0036, recoilYaw: 0.0022, adsFov: 0.74, moveSpread: 0.032, airSpread: 0.065, speedMul: 0.9,
+    pattern: true, patternScale: 0.82, sprayReset: 0.36,
+  },
+  autosg: {
+    id: 'autosg', name: 'Hailstorm', kind: 'primary', auto: true, anim: 'rifle', redShells: true,
+    interval: 0.24, damage: 10, pellets: 7, pelletCone: 0.068, headMul: 1.3, falloffStart: 6, falloffEnd: 19, minDamage: 2,
+    mag: 8, reload: 2.3, spreadHip: 0.012, spreadAds: 0.005, bloomPerShot: 0, bloomMax: 0,
+    recoilPitch: 0.026, recoilYaw: 0.006, adsFov: 0.88, moveSpread: 0.004, airSpread: 0.012, speedMul: 0.98,
+  },
+  brute: {
+    id: 'brute', name: 'Brute AR', kind: 'primary', auto: true, anim: 'rifle',
+    interval: 0.122, damage: 31, headMul: 1.6, falloffStart: 26, falloffEnd: 52, minDamage: 21,
+    mag: 20, reload: 2.15, spreadHip: 0.018, spreadAds: 0.0032, bloomPerShot: 0.0024, bloomMax: 0.016,
+    recoilPitch: 0.0062, recoilYaw: 0.0026, adsFov: 0.72, moveSpread: 0.026, airSpread: 0.055, speedMul: 0.97,
+    pattern: true, patternScale: 1.35, sprayReset: 0.4,
+  },
+  mpistol: {
+    id: 'mpistol', name: 'Stinger MP', kind: 'secondary', auto: true, anim: 'pistol',
+    interval: 0.058, damage: 15, headMul: 1.5, falloffStart: 10, falloffEnd: 26, minDamage: 8,
+    mag: 20, reload: 1.35, spreadHip: 0.02, spreadAds: 0.008, bloomPerShot: 0.0016, bloomMax: 0.022,
+    recoilPitch: 0.0034, recoilYaw: 0.0024, adsFov: 0.86, moveSpread: 0.01, airSpread: 0.03, speedMul: 1.02,
+    pattern: true, patternScale: 0.55, sprayReset: 0.25,
+  },
   knife: {
     id: 'knife', name: 'Arc Knife', kind: 'melee', melee: true, auto: false, interval: 0.5, mag: 0, reload: 0,
     spreadHip: 0, spreadAds: 0, bloomPerShot: 0, bloomMax: 0, recoilPitch: 0, recoilYaw: 0, adsFov: 1, moveSpread: 0, airSpread: 0,
   },
 };
 
-export const PRIMARIES = ['rifle', 'smg', 'shotgun', 'sniper'];
-export const SECONDARIES = ['pistol', 'hcannon'];
-export const GUNS = ['rifle', 'smg', 'shotgun', 'sniper', 'pistol', 'hcannon'];
+export const PRIMARIES = ['rifle', 'smg', 'shotgun', 'sniper', 'burst', 'brute', 'lmg', 'autosg', 'dmr'];
+export const SECONDARIES = ['pistol', 'hcannon', 'mpistol'];
+export const GUNS = [...PRIMARIES, ...SECONDARIES];
+// classes for the armory and buy menu
+export const GUN_CLASS = { rifle: 'RIFLE', burst: 'RIFLE', brute: 'RIFLE', smg: 'SMG', lmg: 'LMG', shotgun: 'SHOTGUN', autosg: 'SHOTGUN', sniper: 'SNIPER', dmr: 'MARKSMAN', pistol: 'PISTOL', hcannon: 'PISTOL', mpistol: 'MACHINE PISTOL' };
 export const DEFAULT_LOADOUT = { primary: 'rifle', secondary: 'pistol' };
 
 export const KNIFE = {
@@ -133,7 +175,7 @@ export const PLANT = {
   startMoney: 800, maxMoney: 9000, win: 3000, lossBase: 1900, lossStep: 500, lossMax: 2900,
   kill: 250, knifeKill: 600, plantBonus: 300, defuseBonus: 300, plantTeamBonus: 600,
   armourAbsorb: 0.5,
-  prices: { rifle: 2700, smg: 1300, shotgun: 1500, sniper: 4200, hcannon: 700, armour: 650, nade: 300, kit: 400 },
+  prices: { rifle: 2700, smg: 1300, shotgun: 1500, sniper: 4200, hcannon: 700, burst: 2500, brute: 2900, lmg: 3600, autosg: 2200, dmr: 3200, mpistol: 600, armour: 650, nade: 300, kit: 400 },
   maxNades: 2,
 };
 

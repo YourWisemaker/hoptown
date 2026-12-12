@@ -9,7 +9,7 @@ import { GunGame } from './gungame.js';
 import { Infection } from './infection.js';
 import { Killcam } from './killcam.js';
 import { profile } from './profile.js';
-import { SKINS, finishById, skinById } from './cosmetics.js';
+import { SKINS, finishById, skinById, GUN_UNLOCKS } from './cosmetics.js';
 import { applyFinish, applySkinArms } from './viewmodel.js';
 import { computeAwards } from './awards.js';
 import { Minimap } from './minimap.js';
@@ -22,6 +22,7 @@ import { sfx, setListener } from './audio.js';
 import { Bot, BOT_NAMES } from './bots.js';
 import { PlantMode } from './plant.js';
 import { loadoutHtml, LOADOUT_KEYS } from './panels.js';
+import { effectiveWeapon } from './attachments.js';
 
 // sheet materials bullets go through (with reduced damage)
 const PENETRABLE = new Set(['plywood', 'drywall', 'bglass']);
@@ -78,6 +79,8 @@ export class Game {
     this.plant = MODES[this.mode].plant && this.map.plant ? new PlantMode(this) : null;
     this.panelOpen = null;
     this.local = this.addPlayer(this.selfId, { name: opts.name, color: opts.color, isLocal: true, owner: this.selfId, skin: opts.skin || 'default' });
+    this.local.att = opts.att || null;   // live reference to the profile's equipped attachments
+    this.refreshAttachments();
     if (opts.loadout) this.local.loadout = { primary: PRIMARIES.includes(opts.loadout.primary) ? opts.loadout.primary : 'rifle', secondary: SECONDARIES.includes(opts.loadout.secondary) ? opts.loadout.secondary : 'pistol' };
     if (this.teams && !this.net) this.local.team = 'A';
     this.spawn(this.local);
@@ -110,7 +113,10 @@ export class Game {
 
   _makeModeCtl() { const M = MODES[this.mode]; return M.gun ? new GunGame(this) : M.infect ? new Infection(this) : null; }
   ctl(name, ...a) { const c = this.modeCtl; return c && c[name] ? c[name](...a) : undefined; }
-  speedMulOf(p) { return (p.weapon === 'knife' ? KNIFE.speedMul : (WEAPONS[p.weapon].speedMul || 1)) * (this.ctl('speedMul', p) || 1); }
+  refreshAttachments() { for (const w of GUNS) this.vm.setAttachments(w, this.local.att && this.local.att[w]); }
+  // weapon stats with the player's attachments folded in
+  W(p, id = p.weapon) { const a = p.att && p.att[id]; return a ? effectiveWeapon(id, a) : WEAPONS[id]; }
+  speedMulOf(p) { return (p.weapon === 'knife' ? KNIFE.speedMul : (this.W(p).speedMul || 1)) * (this.ctl('speedMul', p) || 1); }
   get isHost() { return this.hostId === this.selfId; }
   get teams() { return MODES[this.mode].teams; }
   displayColor(p) { return this.teams && p.team ? TEAMS[p.team].color : p.color; }
@@ -129,7 +135,7 @@ export class Game {
     if (this.plant) return;
     if (p.alive && this.time - (p.spawnT || 0) < 6 && !p.firedSinceSpawn) {
       p.loadout = next; p.pendingLoadout = null;
-      for (const w of GUNS) p.mag[w] = WEAPONS[w].mag;
+      for (const w of GUNS) p.mag[w] = this.W(p, w).mag;
       p.reloadUntil = 0;
       const w = next.primary;
       p.weapon = w; if (p.isLocal) { this.vm.cancelReload(); this.vm.setWeapon(w); }
@@ -146,7 +152,7 @@ export class Game {
     const L = this.local;
     if (this.panelOpen === 'buy' && this.plant) { this.plant.buy(L, i); return; }
     if (this.panelOpen !== 'loadout') return;
-    const w = LOADOUT_KEYS[i]; if (!w) return;
+    const w = LOADOUT_KEYS[i]; if (!w || !profile.gunUnlocked(w)) return;
     const cur = L.pendingLoadout || L.loadout;
     const next = { ...cur, [PRIMARIES.includes(w) ? 'primary' : 'secondary']: w };
     this.setLoadout(L, next);
@@ -155,7 +161,7 @@ export class Game {
   }
   _botLoadout(bot) {
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
-    return { primary: bot.role === 'sniper' ? 'sniper' : pick(['rifle', 'rifle', 'smg', 'smg', 'shotgun']), secondary: Math.random() < 0.4 ? 'hcannon' : 'pistol' };
+    return { primary: bot.role === 'sniper' ? pick(['sniper', 'sniper', 'dmr']) : pick(['rifle', 'rifle', 'smg', 'smg', 'shotgun', 'burst', 'brute', 'lmg', 'autosg']), secondary: pick(['pistol', 'pistol', 'hcannon', 'mpistol']) };
   }
 
   _applyEnv() {
@@ -467,8 +473,8 @@ export class Game {
     p.maxHp = this.ctl('maxHp', p) || PLAYER.maxHealth;
     p.hp = p.maxHp; p.alive = true; p.protectUntil = p.afk ? Infinity : this.plant ? 0 : this.time + PLAYER.spawnProtect;
     if (p.pendingLoadout && !this.plant) { p.loadout = p.pendingLoadout; p.pendingLoadout = null; }
-    for (const w of GUNS) p.mag[w] = WEAPONS[w].mag;
-    p.spray = 0; p.reloadUntil = 0; p.bloom = 0; p.spawnT = this.time; p.firedSinceSpawn = false;
+    for (const w of GUNS) p.mag[w] = this.W(p, w).mag;
+    p.spray = 0; p.burstN = 0; p.reloadUntil = 0; p.bloom = 0; p.spawnT = this.time; p.firedSinceSpawn = false;
     p.nades = GRENADE.max; p.nadeT = 0; p.blinkCd = 0; p.blink = null; p.weapon = this.ownedWeapons(p)[0]; p.armour = 0;
     if (this.plant && p.inv) { p.nades = p.inv.nades; p.armour = p.inv.armour; }
     if (this.ctl('noNades', p)) p.nades = 0;
@@ -517,7 +523,7 @@ export class Game {
   }
 
   spreadFor(p, adsAmt) {
-    const W = WEAPONS[p.weapon];
+    const W = this.W(p);
     let s = W.spreadHip + (W.spreadAds - W.spreadHip) * adsAmt + p.bloom;
     const vel = p.ms ? p.ms.vel : p.rvel;
     const onGround = p.ms ? p.ms.onGround : p.rg;
@@ -584,7 +590,7 @@ export class Game {
 
   // Hitscan shot (or a spread of pellets). Returns {target, head, point} of the first ray.
   fire(p, yaw, pitch, adsAmt, muzzle) {
-    const W = WEAPONS[p.weapon];
+    const W = this.W(p);
     if (W.shells && this.time < p.reloadUntil) { p.reloadUntil = 0; if (p.isLocal) this.vm.cancelReload(); }
     const eye = this.eyeOf(p);
     const spread = this.spreadFor(p, adsAmt);
@@ -624,18 +630,22 @@ export class Game {
     p.mag[p.weapon]--;
     p.nextShot = Math.max(p.nextShot + W.interval, this.time + W.interval * 0.5);
     if (p.nextShot < this.time) p.nextShot = this.time + W.interval;
+    if (W.burst) {   // three-round burst: queue the rest of the burst, then a pause
+      p.burstN = (p.burstN || 0) + 1;
+      if (p.burstN >= W.burst || p.mag[p.weapon] <= 0) { p.burstN = 0; p.nextShot = this.time + W.interval + W.burstDelay; }
+    }
     p.bloom = Math.min(W.bloomMax, p.bloom + W.bloomPerShot);
     p.protectUntil = 0; p.firedSinceSpawn = true;
 
-    if (n === 1) this.effects.tracer(from, first.point);
-    sfx.shot(p.weapon, p.isLocal ? null : this.posOf(p));
-    if (!p.isLocal && p.avatar) { this.effects.muzzleFlash(from, W.heavy || n > 1 ? 0.8 : 0.5); p.avatar.shoot(); }
+    if (n === 1 && !W.suppressed) this.effects.tracer(from, first.point);
+    sfx.shot(p.weapon, p.isLocal ? null : this.posOf(p), W.suppressed);
+    if (!p.isLocal && p.avatar) { if (!W.suppressed) this.effects.muzzleFlash(from, (W.heavy || n > 1 ? 0.8 : 0.5) * (W.flashMul ?? 1)); p.avatar.shoot(); }
     for (const [t, h] of hits) {
       if (!t.isLocal) this.effects.blood(h.point, t.color);
       this.applyHit(p, t, Math.round(h.dmg), h.head, p.weapon);
     }
     this.killcam.shot(p.id, from, ends, p.weapon);
-    if (this.net && (p.isLocal || p.isBot)) this.net.send('shot', { id: p.id, o: from.map(r2), e: ends[0].map(r2), es: n > 1 ? ends.slice(1).map(e => e.map(r2)) : undefined, w: p.weapon });
+    if (this.net && (p.isLocal || p.isBot)) this.net.send('shot', { id: p.id, o: from.map(r2), e: ends[0].map(r2), es: n > 1 ? ends.slice(1).map(e => e.map(r2)) : undefined, w: p.weapon, s: W.suppressed ? 1 : undefined });
     if (p.mag[p.weapon] <= 0) this.reload(p);
     return { target: first.target, head: first.head, point: first.point };
   }
@@ -671,14 +681,15 @@ export class Game {
   }
 
   reload(p) {
-    const W = WEAPONS[p.weapon];
+    const W = this.W(p);
     if (W.melee) return;
+    p.burstN = 0;
     if (p.mag[p.weapon] >= W.mag || this.time < p.reloadUntil || !p.alive) return;
     let dur = W.reload, shells = 0;
     if (W.shells) { shells = W.mag - p.mag[p.weapon]; dur = W.reloadStart + shells * W.reload + W.reloadEnd; p.reloadStart = this.time; p.reloadBase = p.mag[p.weapon]; }
     p.reloadUntil = this.time + dur;
     p.reloadWeapon = p.weapon;
-    if (p.isLocal) { this.vm.startReload(dur, shells); sfx.reload(null, p.weapon); }
+    if (p.isLocal) { this.vm.startReload(dur, shells, W); sfx.reload(null, p.weapon, dur); }
   }
 
   switchWeapon(p, id) {
@@ -686,7 +697,7 @@ export class Game {
     if (this.time < p.reloadUntil) { p.reloadUntil = 0; if (p.isLocal) this.vm.cancelReload(); }
     p.weapon = id;
     p.nextShot = Math.max(p.nextShot, this.time + 0.22);
-    p.bloom = 0;
+    p.bloom = 0; p.burstN = 0;
     if (p.isLocal) this.vm.setWeapon(id);
   }
 
@@ -1167,12 +1178,12 @@ export class Game {
       const p = this.players.get(d.id);
       if (!p || p.ms) return;
       const W = WEAPONS[d.w] || WEAPONS.rifle;
-      this.effects.muzzleFlash(d.o, W.heavy || d.es ? 0.8 : 0.5);
+      if (!d.s) this.effects.muzzleFlash(d.o, W.heavy || d.es ? 0.8 : 0.5);
       if (p.avatar) p.avatar.shoot();
       const ends = [d.e, ...(d.es || [])];
       this.killcam.shot(d.id, d.o, ends, d.w);
       ends.forEach((e, i) => {
-        if (!d.es || i % 2 === 0) this.effects.tracer(d.o, e, d.es ? 0.6 : 1);
+        if ((!d.es || i % 2 === 0) && !d.s) this.effects.tracer(d.o, e, d.es ? 0.6 : 1);
         const dx = e[0] - d.o[0], dy = e[1] - d.o[1], dz = e[2] - d.o[2], dl = Math.hypot(dx, dy, dz) || 1;
         const h = this.world.raycast(d.o[0], d.o[1], d.o[2], dx / dl, dy / dl, dz / dl, dl + 0.2);
         if (h && PENETRABLE.has(h.box.mat) && h.t < dl - 0.25) {
@@ -1184,7 +1195,7 @@ export class Game {
           if (h.box.tag !== 'angled' && !h.box.brk) this.effects.hole(e, h.normal, d.w === 'sniper' || W.heavy ? 1.5 : d.es ? 0.6 : 1);
         }
       });
-      sfx.shot(d.w, d.o);
+      sfx.shot(d.w, d.o, !!d.s);
     });
     net.on('nade', (d) => {
       if (this.plant && this.isHost) { const o = this.players.get(d.o); if (o && o.inv) o.inv.nades = Math.max(0, o.inv.nades - 1); }
@@ -1413,8 +1424,8 @@ export class Game {
       if (pressed.has('KeyF') && !(this.plant && this.plant.actionAvailable(L)) && !this.brk.useSwitch(L) && this.time >= L.reloadUntil) { this.vm.inspect(); sfx.inspect(); }
       if (pressed.has('KeyG')) this.throwGrenade(L, aimYaw, aimPitch);
       if (pressed.has('KeyQ') || pressed.has('KeyE')) this.blinkAction(L, aimYaw, aimPitch);
-      const W = WEAPONS[L.weapon];
-      const wantFire = inputActive && (W.auto ? inp.mouseL : inp.clickL);
+      const W = this.W(L);
+      const wantFire = (inputActive && (W.auto ? inp.mouseL : inp.clickL)) || (W.burst && L.burstN > 0);
       if (W.melee) {
         if (inputActive && inp.mouseL && this.match.phase !== 'end' && this.melee(L, aimYaw, aimPitch)) this.vm.slash();
         inp.clickL = false;
@@ -1425,9 +1436,9 @@ export class Game {
           const muzzle = this._vmMuzzleWorld();
           if (this.time - (L.lastShotT ?? -9) > (W.sprayReset || 0.3)) L.spray = 0;
           this.fire(L, aimYaw, aimPitch, this.adsAccuracy(L, this.view.ads), muzzle);
-          if (!W.auto || Math.random() < 0.35) this.effects.muzzleSmoke(muzzle, this.forward(aimYaw, aimPitch), !!(W.heavy || W.pellets || W.scope));
+          if ((!W.auto || Math.random() < 0.35) && !W.suppressed) this.effects.muzzleSmoke(muzzle, this.forward(aimYaw, aimPitch), !!(W.heavy || W.pellets || W.scope));
           L.lastShotT = this.time;
-          this.vm.fire(L.weapon);
+          this.vm.fire(L.weapon, W);
           const [kp, ky] = this.recoilKick(W, L.spray || 0);
           const rk = 1 - this.view.ads * 0.25;
           this.view.recoil += kp * rk;
@@ -1466,12 +1477,12 @@ export class Game {
     for (const p of this.players.values()) {
       if (!this.simulatedHere(p)) continue;
       if (p.reloadUntil && WEAPONS[p.reloadWeapon].shells && p.reloadWeapon === p.weapon) {
-        const W = WEAPONS[p.weapon], ins = Math.floor((this.time - p.reloadStart - W.reloadStart) / W.reload) + 1;
+        const W = this.W(p), ins = Math.floor((this.time - p.reloadStart - W.reloadStart) / W.reload) + 1;
         const m = Math.min(W.mag, p.reloadBase + Math.max(0, ins));
         if (m > p.mag[p.weapon]) { p.mag[p.weapon] = m; if (p.isLocal) sfx.shell(); }
       }
       if (p.reloadUntil && this.time >= p.reloadUntil) {
-        if (p.reloadWeapon === p.weapon) p.mag[p.weapon] = WEAPONS[p.weapon].mag;
+        if (p.reloadWeapon === p.weapon) p.mag[p.weapon] = this.W(p).mag;
         p.reloadUntil = 0;
       }
       if (p.nades < GRENADE.max && !this.plant && !this.ctl('noNades', p)) { p.nadeT += dt; if (p.nadeT >= GRENADE.rechargeTime) { p.nadeT = 0; p.nades++; } }
@@ -1677,7 +1688,7 @@ export class Game {
 
   _updateHud(dt, keys) {
     const L = this.local, h = this.hud;
-    const W = WEAPONS[L.weapon];
+    const W = this.W(L);
     const reloading = this.time < L.reloadUntil;
     h.setVitals(L.hp, L.maxHp || PLAYER.maxHealth, L.alive ? Math.hypot(L.ms.vel[0], L.ms.vel[2]) : 0, this.plant ? (L.alive ? (L.armour || 0) : (L.inv ? L.inv.armour : 0)) : null);
     h.setWeapon(L.weapon, W.name, L.mag[L.weapon] ?? 0, W.mag, reloading, reloading ? 1 - (L.reloadUntil - this.time) / W.reload : 0);
@@ -1728,7 +1739,7 @@ export class Game {
       const hold = P.hold;
       h.setAction(hold ? (hold.kind === 'plant' ? 'PLANTING…' : (L.inv && L.inv.kit ? 'DEFUSING · KIT' : 'DEFUSING…')) : null, hold ? hold.t / hold.need : 0, hold && hold.kind);
     } else { h.setPlant(null); h.setMoney(null); h.setAction(null); }
-    if (this.panelOpen === 'loadout') h.panel(loadoutHtml(L.loadout, L.pendingLoadout, false));
+    if (this.panelOpen === 'loadout') h.panel(loadoutHtml(L.loadout, L.pendingLoadout, false, (w) => profile.gunUnlocked(w) ? 0 : GUN_UNLOCKS[w]));
     else if (this.panelOpen === 'buy' && this.plant) h.panel(this.plant.buyHtml(L));
     else h.panel(null);
     h.setFlags(this.flags ? { A: this.flags.A, B: this.flags.B, names: (id) => { const c = this.players.get(id); return c ? c.name : ''; }, mine: L.team } : null);
