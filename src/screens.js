@@ -48,7 +48,7 @@ export function close() {
   current = null;
   $('screen').hidden = true;
   document.body.classList.remove('screen-open');
-  stopPreview(); stopArmory();
+  stopPreview(); stopArmory(); peek = null;
   paintChip();
 }
 
@@ -89,7 +89,11 @@ function lockerHtml() {
     <div class="lk-prev"><canvas id="lk-canvas"></canvas><div class="lk-cap">${capHtml()}</div></div>
     <div class="lk-lists">${listsHtml(card, eqS, eqF)}</div></div>`;
 }
-function capHtml() { const s = skinById(profile.skin); return `<b>${esc(s.name)}</b><small style="color:${RARITY[s.rarity]}">${s.rarity.toUpperCase()}</small><span class="mono">Drag to spin · your colour shows on the armour plates</span>`; }
+let peek = null;   // a locked skin being previewed
+function capHtml() {
+  const s = skinById(peek || profile.skin);
+  return `<b>${esc(s.name)}</b><small style="color:${RARITY[s.rarity]}">${s.rarity.toUpperCase()}</small>${peek ? `<span class="lockline">PREVIEW · ${lock(s.unlock).replace(/<[^>]+>/g, '')}</span>` : ''}<span class="mono">Drag to spin · click any skin to preview it · your colour shows on the armour plates</span>`;
+}
 function refreshLocker() {
   const el = document.querySelector('#screen .lk-lists'); if (!el) return render();
   const tmp = document.createElement('div'); tmp.innerHTML = lockerHtml();
@@ -202,7 +206,12 @@ function onClick(e) {
   if (t.closest('[data-close]')) { close(); return; }
   const go = t.closest('[data-go]'); if (go) { current = go.dataset.go; render(); return; }
   const eq = t.closest('[data-eq]');
-  if (eq && !eq.classList.contains('locked')) {
+  if (eq && eq.classList.contains('locked')) {   // locked skins can still be previewed
+    if (eq.dataset.eq === 'skin' && preview) { peek = eq.dataset.id; preview.setSkin(peek); const c = document.querySelector('#screen .lk-cap'); if (c) c.innerHTML = capHtml(); }
+    return;
+  }
+  if (eq) {
+    peek = null;
     profile.equip(eq.dataset.eq, eq.dataset.id);
     profile.markSeen([eq.dataset.eq + ':' + eq.dataset.id]);
     if (eq.dataset.eq === 'skin' && preview) preview.setSkin(profile.skin);

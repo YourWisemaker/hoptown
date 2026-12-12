@@ -7,8 +7,8 @@ export const RARITY = { common: '#9aa3ad', rare: '#3ec1ff', epic: '#c77dff', leg
 // skin sets plateFixed. topper = little helmet decoration. glow = emissive trim colour.
 export const SKINS = [
   { id: 'default', name: 'Standard Issue', rarity: 'common', suit: '#2a2f3a', dark: '#14161b', joint: '#4b5262', topper: 'antenna0', unlock: { level: 1 } },
-  { id: 'nightops', name: 'Night Ops', rarity: 'common', suit: '#15171c', dark: '#08090b', joint: '#2a2d33', visor: '#ff2a3a', topper: 'none', unlock: { level: 3 } },
-  { id: 'arctic', name: 'Arctic', rarity: 'common', suit: '#e9eef2', dark: '#b9c3cc', joint: '#8d99a6', visor: '#7fe0ff', topper: 'cap', unlock: { level: 5 } },
+  { id: 'nightops', name: 'Night Ops', rarity: 'common', suit: '#15171c', dark: '#08090b', joint: '#2a2d33', visor: '#ff2a3a', topper: 'none', unlock: { level: 1 } },
+  { id: 'arctic', name: 'Arctic', rarity: 'common', suit: '#e9eef2', dark: '#b9c3cc', joint: '#8d99a6', visor: '#7fe0ff', topper: 'cap', unlock: { level: 1 } },
   { id: 'desert', name: 'Desert Fox', rarity: 'rare', suit: '#b59a6a', dark: '#6e5a3a', joint: '#8a7650', visor: '#ffb347', topper: 'ears', earsTall: false, unlock: { level: 7 } },
   { id: 'jungle', name: 'Jungle Ranger', rarity: 'rare', suit: '#3f5a33', dark: '#223018', joint: '#5f6e45', pattern: 'camo', camo: ['#2c4024', '#5b7a3a', '#1c2714'], topper: 'fin', unlock: { level: 9 } },
   { id: 'neon', name: 'Neon Runner', rarity: 'epic', suit: '#111318', dark: '#050608', joint: '#1f232b', visor: '#33f6ff', glow: '#33f6ff', pattern: 'stripe', topper: 'mohawk', unlock: { level: 12 } },

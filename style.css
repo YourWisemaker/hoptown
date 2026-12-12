@@ -574,7 +574,7 @@ body.screen-open #menu { overflow: hidden; }
 .lk-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; background: #fff; border: var(--bd); border-bottom: 7px solid var(--rar); border-radius: 14px; box-shadow: 4px 4px 0 var(--k); padding: 10px 11px 9px; cursor: pointer; color: var(--k); transition: transform .07s; }
 .lk-card:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--k); }
 .lk-card.on { background: var(--k); color: var(--y); } .lk-card.on .rar { color: var(--g2); }
-.lk-card.locked { cursor: not-allowed; background: var(--g1); } .lk-card.locked > :not(.lockline) { opacity: .55; } .lk-card.locked:hover { transform: none; box-shadow: 4px 4px 0 var(--k); }
+.lk-card.locked { cursor: zoom-in; background: var(--g1); } .lk-card.locked > :not(.lockline) { opacity: .55; } .lk-card.locked:hover { transform: translate(-1px, -1px); }
 .lk-card b { font-weight: 900; font-stretch: 112%; font-size: 15px; line-height: 1.05; }
 .lk-card .rar { font: 700 9.5px 'Space Mono', monospace; letter-spacing: 1px; color: var(--rar); }
 .skin-sw { position: relative; width: 54px; height: 54px; border-radius: 12px; background: var(--suit); border: 2.5px solid var(--k); overflow: hidden; margin-bottom: 4px; }
