@@ -692,3 +692,23 @@ body.screen-open #menu { overflow: hidden; }
 .att.locked { background: var(--g1); cursor: not-allowed; box-shadow: none; } .att.locked b, .att.locked .pro, .att.locked .con { opacity: .55; }
 .ar-hint { max-width: 1240px; margin: 14px auto 0; }
 @media (max-width: 980px) { .ar-wrap2 { grid-template-columns: 1fr; } .ar-list { position: static; max-height: none; } .ad-mid { grid-template-columns: 1fr; } }
+
+/* controls tab: key rebinding */
+.binds-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 4px 0 14px; }
+.binds-head .mono { font-size: 11px; letter-spacing: 1.2px; color: var(--g3); }
+.binds-head .btn.sm { width: auto; margin: 0; }
+.binds { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px 22px; }
+.bind { display: grid; grid-template-columns: 1fr 92px 92px; align-items: center; gap: 6px; padding: 5px 0 5px 2px; border-bottom: 2px dashed var(--g1); }
+.bind > span { font-weight: 800; font-stretch: 108%; font-size: 14px; line-height: 1.15; }
+.kb { height: 34px; min-width: 0; background: #fff; border: 2.5px solid var(--k); border-radius: 8px; box-shadow: 0 3px 0 var(--k); font: 700 12px 'Space Mono', monospace; letter-spacing: .5px; color: var(--k); cursor: pointer; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: transform .05s, box-shadow .05s, background .1s; }
+.kb:hover:not(:disabled) { background: var(--y); }
+.kb:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 var(--k); }
+.kb.empty { background: transparent; border-style: dashed; border-color: var(--g2); box-shadow: none; color: var(--g3); font-size: 16px; }
+.kb.empty:hover { border-color: var(--k); color: var(--k); background: #fff; }
+.kb.wait { background: var(--k); color: var(--y); font-size: 10px; animation: pulse .6s infinite alternate; }
+.kb.risky { background: #ffd9d6; border-color: #c4231f; color: #c4231f; box-shadow: 0 3px 0 #c4231f; }
+.kb:disabled { cursor: default; background: var(--g1); color: var(--g3); border-color: var(--g2); box-shadow: 0 3px 0 var(--g2); }
+.bind.fixed > span { color: var(--g3); }
+#binds-warn:empty { display: none; }
+#binds-warn { color: #c4231f; margin-top: 12px; }
+@media (max-width: 520px) { .binds { grid-template-columns: 1fr; } .bind { grid-template-columns: 1fr 80px 80px; } }
