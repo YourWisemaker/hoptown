@@ -7,8 +7,17 @@ A fast-movement multiplayer arena shooter that runs in the browser, built with T
 ![WebRTC](https://img.shields.io/badge/WebRTC-P2P-333333?style=flat-square&logo=webrtc&logoColor=white)
 ![No server](https://img.shields.io/badge/backend-none-2ea043?style=flat-square)
 
-- **Movement:** bunny hopping, air strafing, double jump, slides, jump pads
-- **Weapons:** VX-9 rifle (auto, red-dot sight, spray pattern), LR-7 Longbolt sniper (bolt-action, scoped; a scoped headshot kills), K-12 sidearm and the Arc Knife (one hit kills). Includes bullet holes, headshots, and animated reloads, bolt cycling and slashes
+- **Movement:** bunny hopping, air strafing, double jump, slides, **wall-running and wall jumps** (a wall jump refreshes your double jump), jump pads, and a short grace period to jump after running off a ledge
+- **Weapons:** 12 guns plus the Arc Knife (one hit kills):
+  - Rifles: VX-9 (auto, spray pattern), Triad BR (3-round burst), Brute AR (slow, hard-hitting).
+  - Hornet SMG, Mauler LMG (75 rounds), Breacher-8 pump shotgun, Hailstorm auto shotgun.
+  - LR-7 Longbolt sniper (bolt action, scoped), Warden DMR (semi-auto marksman).
+  - Sidearms: K-12, Hammer .50, Stinger machine pistol.
+  - Includes bullet holes, wallbangs through thin walls, headshots, and animated reloads, bolt cycling and slashes.
+- **Attachments:** each gun has muzzle, barrel, magazine and grip slots (suppressor, compensator, long barrel, extended mag, laser and more). Attachments unlock with kills on that gun.
+- **Progression:** you level up from XP for kills, objectives and wins. Levels unlock guns, character skins and weapon finishes, and 21 achievements unlock special skins. There is an end-of-match XP breakdown and award shout-outs (MVP, best streak and so on).
+- **Menus:** a Locker (skins and finishes, with a 3D preview), an Armory (every gun, live stats, attachments and a 3D preview) and a Profile (career stats and achievements). For now your account is a local guest profile, and you can back it up with a save code.
+- **Killcam:** after you die, a replay from your killer's view with slow motion at the moment of the kill. A final killcam plays at the end of the match.
 - **Utility:** frag grenades (with knockback) and a blink disc you throw and then teleport to
 - **Maps** (original layouts, built from classic arena-design principles):
   - **Maple Court:** two houses facing each other across a cul-de-sac, with staggered trucks, side yards and backyards for flanking, and trampolines up to the roofs.
@@ -20,6 +29,8 @@ A fast-movement multiplayer arena shooter that runs in the browser, built with T
   - **Team Deathmatch:** first team to 40 kills.
   - **Capture the Flag:** 3 captures wins. Dropped flags return after 15 seconds, and you can't blink while carrying the flag.
   - **Plant & Defuse:** attackers carry a charge to one of two sites and defenders stop or defuse it. One life per round, money and a buy menu between rounds, and sides swap at half time.
+  - **Gun Game:** each kill moves you up a 13-gun ladder. The last rung is the knife, and a knife kill wins. Getting knifed knocks you down a rung.
+  - **Infection:** one random player starts infected. Infected players are fast and tanky but only have knives, and each survivor they kill joins them. Survivors win if anyone is still standing when time runs out.
 - **HUD:** round timer, respawns, score, kill streaks, kill feed and scoreboard, plus a **minimap**:
   - Teammates are always shown.
   - Enemies appear only while you can see them.
@@ -62,10 +73,11 @@ Medium and Hard sit in between. Other parameters cover turn speed, spray control
 | Key | Action |
 |---|---|
 | WASD | Move |
-| Space | Jump. Press again in the air to double jump. Hold it to bunny hop |
+| Space | Jump. Press again in the air to double jump. Hold it to bunny hop. Next to a wall, wall jump |
 | Shift / C | Crouch. Slides if you're running |
 | LMB / RMB | Fire / aim down sights |
-| 1, 2, 3, 4, wheel | Rifle / sniper / pistol / knife |
+| 1, 2, 3, wheel | Primary / sidearm / knife |
+| B | Loadout (or the buy menu in Plant & Defuse) |
 | V | Quick knife |
 | H | Show or hide the in-game help |
 | R | Reload |
