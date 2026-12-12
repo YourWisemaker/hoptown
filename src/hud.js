@@ -165,6 +165,8 @@ export class Hud {
     // knife
     const m = $('ab-melee');
     this._cls(m, 'ready', a.knifeReady); this._cls(m, 'empty', !a.knifeReady);
+    this._set('ab-melee-sub', 'text', a.knifeSub || 'One-hit melee');
+    this._cls(n, 'off', !!a.noNades);
   }
 
   setScope(on, cycling) {

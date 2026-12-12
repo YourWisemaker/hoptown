@@ -24,8 +24,10 @@ export const ROUNDS = [
   { type: 'extract', time: 180, name: 'EXTRACTION' },
 ];
 // the infected get a little stronger every round
-export const ZOMBIE = { hp: [120, 130, 140, 150, 160], respawn: [3, 2.75, 2.5, 2.25, 2], speed: [1.1, 1.12, 1.14, 1.16, 1.18], regen: 1.6 };
-export const INF = { pre: 7, post: 7, share: 0.3, parts: 3, pick: 1.7, hold: 30, announce: 60, land: 30 };
+export const ZOMBIE = { hp: [120, 130, 140, 150, 160], respawn: [3, 2.75, 2.25, 2, 1.75], speed: [1.1, 1.12, 1.15, 1.18, 1.2], regen: 1.6, claw: 60 };   // claws: two hits turn a survivor
+// survivors heal slower as the night goes on (regen delay x, regen rate x), and carrying a part slows you
+export const SURV = { regenDelay: [1, 1.25, 1.5, 1.75, 2], regenRate: [1, 0.8, 0.6, 0.5, 0.45], carrySpeed: 0.85 };
+export const INF = { pre: 7, post: 7, share: 0.3, parts: 3, pick: 1.7, hold: [30, 30, 30, 40, 40], announce: 60, land: 30 };
 const r2 = (v) => Math.round(v * 100) / 100;
 const ZONE_C = { NW: [-44, 0, -35], NE: [44, 0, -35], SW: [-44, 0, 35], SE: [44, 0, 35] };
 
@@ -49,8 +51,10 @@ export class Infection {
   loadout(p) { return this.isZombie(p) ? { primary: null, secondary: null } : null; }
   noNades(p) { return this.isZombie(p); }
   maxHp(p) { return this.isZombie(p) ? ZOMBIE.hp[this.st.r] || 130 : 0; }
-  speedMul(p) { return this.isZombie(p) ? ZOMBIE.speed[this.st.r] || 1.12 : 1; }
-  regenMul(p) { return this.isZombie(p) ? ZOMBIE.regen : 1; }
+  speedMul(p) { return this.isZombie(p) ? ZOMBIE.speed[this.st.r] || 1.12 : p.carry ? SURV.carrySpeed : 1; }
+  meleeDamage(p) { return this.isZombie(p) ? ZOMBIE.claw : 0; }
+  regenMul(p) { return this.isZombie(p) ? ZOMBIE.regen : SURV.regenRate[this.st.r] || 1; }
+  regenDelayMul(p) { return this.isZombie(p) ? 1 : SURV.regenDelay[this.st.r] || 1; }
   respawnTime(p) { return this.isZombie(p) ? ZOMBIE.respawn[this.st.r] || 2.5 : 0; }   // 0 = the normal delay (a survivor who just turned)
   frozen(p) { return this.g.match.phase === 'play' && this.st.ph === 'pre' && this.isZombie(p); }   // infected wait at their spawn during the countdown
   noDamage() { return this.g.match.phase === 'play' && this.st.ph !== 'live'; }
@@ -235,7 +239,7 @@ export class Infection {
       let surv = 0, inf = 0;
       for (const p of g.players.values()) { if (!p.alive || p.afk) continue; if (inZone(g.posOf(p))) { if (p.team === 'A') surv++; else inf++; } }
       gen.ct = inf > 0;
-      if (surv > 0 && inf === 0) gen.pr = Math.min(1, gen.pr + dt / INF.hold);
+      if (surv > 0 && inf === 0) gen.pr = Math.min(1, gen.pr + dt / INF.hold[st.r]);
       if (gen.pr >= 1) { gen.pw = true; this._send('power'); this._fxPower(); }
     }
   }
@@ -488,7 +492,7 @@ export class Infection {
   }
   _heliModel() {
     const h = new THREE.Group();
-    const body = new THREE.MeshStandardMaterial({ color: '#4a5a3a', roughness: 0.7 }), dark = new THREE.MeshStandardMaterial({ color: '#1e2226', roughness: 0.6 });
+    const body = new THREE.MeshStandardMaterial({ color: '#6f8452', emissive: '#1f2a14', roughness: 0.6 }), dark = new THREE.MeshStandardMaterial({ color: '#1e2226', roughness: 0.6 });
     const glass = new THREE.MeshStandardMaterial({ color: '#9fd6ff', emissive: '#1d3d55', roughness: 0.2, transparent: true, opacity: 0.8 });
     const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; h.add(m); return m; };
     add(new THREE.BoxGeometry(2.6, 2.2, 6.2), body, 0, 1.6, 0);
@@ -532,7 +536,7 @@ export class Infection {
     if (ann) {
       v.lzRing.position.set(z.pos[0], z.pos[1] + 0.08, z.pos[2]);
       const s = z.r * (1 + Math.sin(t * 3) * 0.02); v.lzRing.scale.set(s, s, 1);
-      if (!this.announced) { this.announced = true; g.hud.announce('LANDING ZONE: ' + z.name, g.local.team === 'A' ? 'Helicopter lands in 30 seconds · be in the zone at 0:00' : 'Survivors will run for it · cut them off'); sfx.streak(); }
+      if (!this.announced) { this.announced = true; g.hud.announce('LANDING ZONE: ' + z.name, g.local.team === 'A' ? (st.t > INF.land ? `Helicopter lands in ${Math.ceil(st.t - INF.land)} seconds · be in the zone at 0:00` : 'The helicopter is down · be in the zone at 0:00') : 'Survivors will run for it · cut them off'); sfx.streak(); }
       v.smokeT -= dt;
       if (v.smokeT <= 0 && st.ph === 'live') { v.smokeT = 0.12; g.effects.smoke([z.pos[0] + z.r * 0.7, z.pos[1] + 0.3, z.pos[2]], [0.3, 1.6, 0.1], '#ff5a3d', 2.2, 1.1, 4.5, 0.6); }
     }
@@ -544,7 +548,7 @@ export class Infection {
     if (st.ph === 'live' && st.t <= INF.announce) {
       if (st.t > INF.land) { const k = (st.t - INF.land) / (INF.announce - INF.land); pos = [hover[0] + k * 10, hover[1] + k * 38, hover[2] - k * 120]; }
       else pos = [hover[0], hover[1] + Math.sin(t * 1.3) * 0.15, hover[2]];
-      if (!this.landed && st.t <= INF.land) { this.landed = true; g.hud.notice('HELICOPTER ON THE GROUND · GET IN THE ZONE'); sfx.go(); }
+      if (!this.landed && st.t <= INF.land) { this.landed = true; if (st.t > INF.land - 1) { g.hud.notice('HELICOPTER ON THE GROUND · GET IN THE ZONE'); sfx.go(); } }
     } else if (st.ph === 'post' && st.last && (st.last.why === 'extracted' || st.last.why === 'stranded')) {
       const k = Math.min(1, (INF.post - st.t) / INF.post);
       pos = [hover[0] - k * 8, hover[1] + k * k * 60, hover[2] + k * 90];

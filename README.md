@@ -24,13 +24,18 @@ A fast-movement multiplayer arena shooter that runs in the browser, built with T
   - **Sunstone:** a desert market town with three lanes (a long road, a mid street with an arch choke, and a covered bazaar) crossing at a central plaza, plus rooftops and walled team bases.
   - **Saltworks:** a 5v5 plant & defuse map in a coastal salt works, with two sites (a boiling-house yard and a sunken boat slip) linked by a terraced mid courtyard.
   - **Drill Hall:** a compact, mirrored indoor warehouse for 1v1 and 2v2. Plywood and drywall can be shot through; concrete and steel stop bullets.
+  - **Hollow Pines** (Infection only): a large (100 × 80 m) research station in the woods at dusk. A fenced station core (generator room, greenhouse, lab wing, garage, workshop with a radio room upstairs, lobby, courtyard) sits inside an outer ring with a watchtower, a chapel and graveyard, a fuel depot, the main gate and a helipad. Boarded windows can be broken (the knife works too) and the depot's red barrels explode.
 - **Modes:**
   - **Free For All:** first to 20 kills.
   - **Team Deathmatch:** first team to 40 kills.
   - **Capture the Flag:** 3 captures wins. Dropped flags return after 15 seconds, and you can't blink while carrying the flag.
   - **Plant & Defuse:** attackers carry a charge to one of two sites and defenders stop or defuse it. One life per round, money and a buy menu between rounds, and sides swap at half time.
   - **Gun Game:** each kill moves you up a 13-gun ladder. The last rung is the knife, and a knife kill wins. Getting knifed or killing yourself knocks you down a rung.
-  - **Infection** (Call of Duty style): one random player starts infected. Infected players are fast, a little tougher, fight with knives and respawn every time they die, and each survivor they kill joins them. Survivors win if anyone is still human when time runs out.
+  - **Infection** (Call of Duty style, played on Hollow Pines): a 5-round match. Each round, 30% of the lobby (rounded, at least one) starts infected and spawns in the corners; everyone else is a survivor. Infected players are fast, fight with claws (two hits turn a survivor) and respawn every time they die, and each survivor they kill joins them. They get a little tougher every round, while survivors heal more slowly.
+    - **Rounds 1–2, Survival (2 min):** survivors win if anyone is still human at the buzzer.
+    - **Rounds 3–4, Generator (3 min):** carry 3 parts from the outer ring to the generator room (a carrier who gets turned drops the part), then hold the room while it powers up. Progress pauses while any infected player is inside.
+    - **Round 5, Extraction (3 min, worth 2 points):** the landing zone is announced with 60 seconds left and the helicopter lands at 0:30. Only survivors inside the zone at 0:00 get out.
+    - The infected win a round by turning everyone, or when the objective fails. Points go to the side you **started** the round on: a survivor who gets turned scores nothing that round, and earns half XP for kills and infections. Sides are reshuffled every round, and the most points after round 5 wins. An objective card on the left and on-screen markers show what to do.
 - **HUD:** a big round clock at the top of the screen (it turns red in the last 30 seconds), respawns, score, kill streaks, kill feed and scoreboard, plus a **minimap**:
   - Teammates are always shown.
   - Enemies appear only while you can see them.
@@ -95,7 +100,7 @@ Add `?local=1` to the URL to test multiplayer between tabs of the same browser w
 
 ### Tests
 
-`test/` has 51 headless-browser scripts (Puppeteer). They open several game clients in one browser over the local transport and check real behaviour: joining, mode rules, rounds and the plant economy, host migration (close the host and check the match continues), map integrity, combat, movement and frame-time performance. Start the dev server, then run any script:
+`test/` has 54 headless-browser scripts (Puppeteer). They open several game clients in one browser over the local transport and check real behaviour: joining, mode rules, rounds and the plant economy, host migration (close the host and check the match continues), map integrity, combat, movement and frame-time performance. Start the dev server, then run any script:
 
 ```
 npm run serve &

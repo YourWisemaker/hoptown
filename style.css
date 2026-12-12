@@ -747,3 +747,4 @@ body.screen-open #menu { overflow: hidden; }
 #waypoints .wp small { font: 700 10px 'Space Mono', monospace; color: #fff; text-shadow: 0 1px 0 #000, 0 0 4px #000; }
 #waypoints .wp.off { opacity: .85; } #waypoints .wp.off b { display: none; }
 #hud.kc #waypoints, #hud.kc #objcard { display: none !important; }
+.ab.off { display: none; }

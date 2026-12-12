@@ -733,7 +733,7 @@ export class Game {
       const bp = this.posOf(best);
       this.effects.blood([bp[0], bp[1] + 1.1, bp[2]], best.color);
       sfx.stab(p.isLocal ? null : bp);
-      this.applyHit(p, best, KNIFE.damage, false, 'knife');
+      this.applyHit(p, best, this.ctl('meleeDamage', p) || KNIFE.damage, false, 'knife');
     } else {
       // nobody in reach: a swing at a boarded window / glass / barrel hits that instead
       const h = this.world.raycast(eye[0], eye[1], eye[2], d[0], d[1], d[2], KNIFE.range + 0.5);
@@ -840,6 +840,7 @@ export class Game {
         const cx = W / 2, cy = H / 2, dx = x - cx, dy = y - cy;
         const k = Math.min(Math.abs((W / 2 - mx) / (dx || 1e-6)), Math.abs(((dy < 0 ? cy - top : bot - cy)) / (dy || 1e-6)));
         x = cx + dx * k; y = cy + dy * k;
+        if (x < 300 && y < 410) { if (x <= mx + 1) y = 410; else x = 300; }   // clear the objective card
       }
       const dist = Math.hypot(w.pos[0] - cam.position.x, w.pos[1] - cam.position.y, w.pos[2] - cam.position.z);
       return { x, y, off, dist, label: w.label, color: w.color, icon: w.icon };
@@ -1525,7 +1526,7 @@ export class Game {
       if (p.blinkCd > 0 && !p.blink) p.blinkCd = Math.max(0, p.blinkCd - dt);
       if (!p.isLocal) p.bloom = Math.max(0, p.bloom - dt * 0.1);
       const mhp = p.maxHp || PLAYER.maxHealth;
-      if (p.alive && !this.plant && this.time - p.lastHurt > PLAYER.regenDelay && p.hp < mhp) p.hp = Math.min(mhp, p.hp + PLAYER.regenRate * (this.ctl('regenMul', p) || 1) * dt);
+      if (p.alive && !this.plant && this.time - p.lastHurt > PLAYER.regenDelay * (this.ctl('regenDelayMul', p) || 1) && p.hp < mhp) p.hp = Math.min(mhp, p.hp + PLAYER.regenRate * (this.ctl('regenMul', p) || 1) * dt);
       if (!p.alive && this.match.phase !== 'end' && (this.time >= p.respawnAt || this.match.phase === 'warmup') && !(p.isLocal && this.killcam.active && this.match.phase === 'play')) this.spawn(p);
     }
 
@@ -1736,7 +1737,7 @@ export class Game {
     h.setAbilities({
       nades: L.nades, nadeMax: GRENADE.max, nadePct: L.nadeT / GRENADE.rechargeTime, nadeLeft: GRENADE.rechargeTime - L.nadeT, bought: !!this.plant,
       blink: blinkActive ? 'active' : L.blinkCd > 0 ? 'cooldown' : 'ready', blinkPct: L.blinkCd / BLINK.cooldown, blinkCd: L.blinkCd,
-      knifeReady: this.time >= L.nextMelee,
+      knifeReady: this.time >= L.nextMelee, knifeSub: this.ctl('meleeDamage', L) ? 'Claws · 2 hits turn' : 'One-hit melee', noNades: !!this.ctl('noNades', L),
     });
     h.setCrosshair(this.spreadFor(L, this.adsAccuracy(L, this.view.ads)), L.alive && this.view.ads < 0.6, L.weapon === 'knife');
     h.setScope(!!this.scoped, this.time < L.nextShot);
