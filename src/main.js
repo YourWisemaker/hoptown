@@ -90,8 +90,8 @@ const savedRules = store.get('rules', {});
 const rulesFor = (mode) => resolveRules(mode, savedRules[mode]);
 let pRules = rulesFor(selMode);
 const RULE_ROWS = [
-  { k: 'time', label: (m) => m === 'plant' ? 'ROUND TIME' : 'TIME LIMIT', list: (mode) => timeOptions(mode), fmt: (v) => fmtTime(v) },
-  { k: 'limit', label: (m) => m === 'plant' ? 'ROUNDS TO WIN' : 'SCORE LIMIT', list: (mode) => RULE_OPTIONS.limit[mode], fmt: (v, mode) => fmtLimit(mode, v) },
+  { k: 'time', label: (m) => m === 'plant' || m === 'infect' ? 'ROUND TIME' : 'TIME LIMIT', list: (mode) => timeOptions(mode), fmt: (v) => fmtTime(v) },
+  { k: 'limit', label: (m) => m === 'plant' ? 'ROUNDS TO WIN' : m === 'gun' ? 'LADDER PACE' : m === 'infect' ? 'FIRST INFECTED' : 'SCORE LIMIT', list: (mode) => RULE_OPTIONS.limit[mode], fmt: (v, mode) => fmtLimit(mode, v) },
   { k: 'respawn', label: () => 'RESPAWN', list: () => RULE_OPTIONS.respawn, fmt: (v) => `${v} SEC`, skip: (m) => m === 'plant' },
 ];
 function paintRules(el, mode, rules) {
@@ -132,6 +132,7 @@ function paintSel() {
 function rulesSummary(mode, r) {
   return mode === 'plant'
     ? `FIRST TO ${r.limit} ROUNDS · ${fmtTime(r.time)} A ROUND`
+    : mode === 'infect' ? `${fmtTime(r.time)} A ROUND · ${fmtLimit(mode, r.limit)} · RESPAWN ${r.respawn}s`
     : `${fmtTime(r.time)} · ${fmtLimit(mode, r.limit)} · RESPAWN ${r.respawn}s`;
 }
 // small gear buttons open the rules popovers

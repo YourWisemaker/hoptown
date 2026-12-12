@@ -1,0 +1,133 @@
+// INFECTION: survivors (team A) against the infected (team B). When the round goes live the host
+// picks the first infected; anyone they kill turns. The infected are faster and tougher, fight with
+// claws (the knife) and can still blink; survivors keep their guns and grenades. Survivors win if
+// anyone is still human when the clock runs out; the infected win by turning everyone.
+// Team changes are host decisions and travel with the roster like any other team change.
+import { TEAMS } from './modes.js';
+import { sfx } from './audio.js';
+
+export const ZOMBIE = { hp: 130, speed: 1.14, respawn: 2 };
+
+export class Infection {
+  constructor(game) { this.g = game; this.started = false; this.lastAlert = 0; }
+
+  isZombie(p) { return p.team === 'B'; }
+  loadout(p) { return this.isZombie(p) ? { primary: null, secondary: null } : null; }
+  noNades(p) { return this.isZombie(p); }
+  maxHp(p) { return this.isZombie(p) ? ZOMBIE.hp : 0; }
+  speedMul(p) { return this.isZombie(p) ? ZOMBIE.speed : 1; }
+  respawnTime(p) { return this.isZombie(p) ? ZOMBIE.respawn : 0; }
+  spawnPool() { return this.g.map.spawns; }
+  counts() {
+    const c = { A: 0, B: 0 };
+    for (const p of this.g.players.values()) if (p.team && !p.afk) c[p.team]++;
+    return c;
+  }
+
+  // host: every player needs a side; never rebalance (the horde grows on purpose)
+  balance() {
+    const g = this.g;
+    for (const p of g.players.values()) if (!p.team) g.setTeam(p, this.started && g.match.phase === 'play' ? 'B' : 'A');
+    if (g.net) g._sendRoster(true);
+  }
+
+  onPhase(ph) {
+    const g = this.g;
+    if (ph === 'warmup') {
+      this.started = false;
+      if (g.isHost) { for (const p of g.players.values()) g.setTeam(p, 'A'); if (g.net) g._sendRoster(true); }
+    }
+    if (ph === 'play' && g.isHost) this._pickPatientZero();
+    if (ph === 'end') this.started = false;
+  }
+
+  _pickPatientZero() {
+    const g = this.g;
+    const pool = [...g.players.values()].filter(p => !p.afk);
+    if (pool.length < 2) { this.started = true; return; }
+    const n = Math.min(pool.length - 1, Math.max(1, (g.rules.limit || 1) + (pool.length >= 10 ? 1 : 0)));
+    for (let i = 0; i < n; i++) {
+      const j = Math.floor(Math.random() * pool.length);
+      const p = pool.splice(j, 1)[0];
+      g.setTeam(p, 'B');
+      if (g.net) g.net.send('inf', { id: p.id, z: 1 });
+      this._announceZero(p);
+    }
+    this.started = true;
+    if (g.net) g._sendRoster(true);
+  }
+
+  _announceZero(p) {
+    const g = this.g;
+    if (p.isLocal) { g.hud.announce('YOU ARE INFECTED', 'Claw the survivors. Everyone you kill joins you'); sfx.streak(); }
+    else g.hud.feedText(`${p.name} is patient zero!`, TEAMS.B.color);
+  }
+
+  onNet(d) {   // clients: patient zero announcement
+    const p = this.g.players.get(d.id);
+    if (!p) return;
+    if (d.z) { this.started = true; this._announceZero(p); }
+    if (d.last) this._lastSurvivor(p);
+  }
+
+  onDeath(v, k, msg) {
+    const g = this.g;
+    if (g.match.phase !== 'play') return;
+    if (v.team === 'A') {
+      // a survivor fell: they turn
+      if (k && k.team === 'B') k.score += 50;   // infection bonus on top of the kill
+      v.infected = (v.infected || 0) + 1;
+      if (v.isLocal) g.hud.announce('INFECTED', k ? `${k.name} got you · now hunt the rest` : 'You turned · now hunt the rest');
+      else g.hud.feedText(`${v.name} was infected`, TEAMS.B.color);
+      if (g.isHost) {
+        g.setTeam(v, 'B');
+        if (g.net) g._sendRoster(true);
+        const c = this.counts();
+        if (c.A === 0) { g._endRound({ winnerTeam: 'B' }); return; }
+        if (c.A === 1) {
+          const last = [...g.players.values()].find(p => p.team === 'A' && !p.afk);
+          if (last) { if (g.net) g.net.send('inf', { id: last.id, last: 1 }); this._lastSurvivor(last); }
+        }
+      }
+    }
+  }
+
+  _lastSurvivor(p) {
+    const g = this.g;
+    p.lastStand = true;
+    if (p.isLocal) { g.hud.announce('LAST SURVIVOR', 'Hold out until the buzzer'); sfx.streak(); }
+    else g.hud.feedText(`${p.name} is the last survivor!`, TEAMS.A.color);
+  }
+
+  hostUpdate() {
+    // a late round with nobody infected (patient zero left): pick again
+    const g = this.g;
+    if (g.match.phase === 'play' && this.started) {
+      const c = this.counts();
+      if (c.B === 0 && c.A > 1) this._pickPatientZero();
+    }
+  }
+
+  winner() {
+    const c = this.counts();
+    return { winnerTeam: c.A > 0 ? 'A' : 'B' };
+  }
+
+  hudMatch(L) {
+    const c = this.counts();
+    return { scoreA: c.A, scoreB: c.B, killLimit: 0, teamsLabel: 'ALIVE' };
+  }
+
+  // bots: the infected always know roughly where the nearest survivor is
+  botObjective(bot) {
+    const g = this.g, p = bot.p;
+    if (!this.isZombie(p)) return null;
+    let best = null, bd = Infinity;
+    for (const o of g.players.values()) {
+      if (o.team !== 'A' || !o.alive || o.afk) continue;
+      const op = g.posOf(o), d = Math.hypot(op[0] - p.ms.pos[0], op[2] - p.ms.pos[2]);
+      if (d < bd) { bd = d; best = op; }
+    }
+    return best ? { pos: [...best], urgent: true } : null;
+  }
+}

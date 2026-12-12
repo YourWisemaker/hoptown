@@ -1,4 +1,5 @@
 // DOM heads-up display.
+import { TEAMS } from './modes.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -184,18 +185,19 @@ export class Hud {
     this.hitT = kill ? 0.35 : 0.16;
   }
 
-  setMatch({ timeLeft, endless, round, phase, myKills, killLimit, rank, total, leaderName, leaderKills, leaderColor, roomCode, players, isHost, bots, difficulty, modeName, teams, scoreA, scoreB, myTeam, mapName }) {
+  setMatch({ timeLeft, endless, round, phase, myKills, killLimit, rank, total, leaderName, leaderKills, leaderColor, roomCode, players, isHost, bots, difficulty, modeName, teams, scoreA, scoreB, myTeam, mapName, killsLabel, teamsLabel }) {
     const m = Math.max(0, Math.floor(timeLeft / 60)), s = Math.max(0, Math.floor(timeLeft % 60));
     this._set('m-round', 'text', `ROUND ${round}`);
     this._set('m-phase', 'text', phase === 'warmup' ? 'GET READY' : phase === 'end' ? 'ROUND OVER' : (modeName || 'FREE FOR ALL'));
     this._cls($('match'), 'teams', !!teams);
     if (teams) {
       const tot = killLimit || Math.max(10, scoreA, scoreB) * 1.25;
-      this._set('m-teams', 'html', `<div class="tm A${myTeam === 'A' ? ' me' : ''}"><span>EMBER</span><b>${scoreA}</b></div><div class="tlim">/${killLimit || '∞'}</div><div class="tm B${myTeam === 'B' ? ' me' : ''}"><b>${scoreB}</b><span>TIDE</span></div>`
+      this._set('m-teams', 'html', `<div class="tm A${myTeam === 'A' ? ' me' : ''}"><span>${esc(TEAMS.A.name)}</span><b>${scoreA}</b></div><div class="tlim">${teamsLabel ? esc(teamsLabel) : '/' + (killLimit || '∞')}</div><div class="tm B${myTeam === 'B' ? ' me' : ''}"><b>${scoreB}</b><span>${esc(TEAMS.B.name)}</span></div>`
         + `<div class="tbar"><i class="A" style="width:${Math.min(50, scoreA / tot * 50)}%"></i><i class="B" style="width:${Math.min(50, scoreB / tot * 50)}%"></i></div>`);
     }
     this._set('timer', 'text', phase === 'end' ? '--:--' : endless ? '∞' : `${m}:${String(s).padStart(2, '0')}`);
     this._set('m-kills', 'text', String(myKills));
+    this._set('m-klabel', 'text', killsLabel || 'KILLS');
     this._set('m-goal', 'text', killLimit ? String(killLimit) : '∞');
     this._set('m-bar', 'width', Math.min(100, myKills / killLimit * 100) + '%');
     this._set('m-rank', 'html', `<b>#${rank}</b> of ${total}`);
@@ -203,6 +205,16 @@ export class Hud {
     this._set('room-pill', 'html', roomCode
       ? `<span class="live"></span><b>ONLINE</b> ROOM ${esc(roomCode)} · ${players} PLAYER${players === 1 ? '' : 'S'}${isHost ? ' · HOST' : ''}`
       : `<span class="off"></span><b>OFFLINE</b> ${bots} BOT${bots === 1 ? '' : 'S'} · ${String(difficulty).toUpperCase()}`);
+  }
+
+  // gun game ladder: current gun, the next one and progress
+  setGunGame(info) {
+    const el = $('ggbar');
+    if (!info) { if (el.style.display !== 'none') el.style.display = 'none'; return; }
+    el.style.display = 'flex';
+    const pips = info.per > 1 ? `<span class="gg-pips">${Array.from({ length: info.per }, (_, i) => `<i class="${i < info.prog ? 'on' : ''}"></i>`).join('')}</span>` : '';
+    const lad = Array.from({ length: info.total }, (_, i) => `<i class="${i < info.level ? 'done' : i === info.level ? 'cur' : ''}"></i>`).join('');
+    this._set('ggbar', 'html', `<div class="gg-top"><b>GUN ${info.level + 1}<small>/${info.total}</small></b>${pips}<span class="gg-next">${info.next ? `NEXT ${ICONS[info.next] || ''}` : 'KNIFE KILL WINS'}</span></div><div class="gg-lad">${lad}</div>`);
   }
 
   setFlags(f) {

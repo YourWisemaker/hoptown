@@ -130,6 +130,7 @@ export class Bot {
   // CTF: where should this bot be heading?
   objective() {
     const g = this.g;
+    const mo = g.ctl('botObjective', this); if (mo) return mo;
     if (g.plant && this.p.team && g.map.plant) return this.plantObjective();
     if (g.mode !== 'ctf' || !g.flags || !this.p.team) return null;
     const my = this.p.team, en = other(my);
@@ -245,13 +246,14 @@ export class Bot {
       const dist = Math.hypot(dx, dy, dz);
       if ((dist < 22 || !wp) && !(this.urgent && wp)) {
         moveYaw = Math.atan2(-dx, -dz);
-        fwd = p.weapon === 'shotgun' ? (dist > 6 ? 1 : 0) : dist > 12 ? 0.6 : dist < 5 ? -0.6 : 0;
-        right = this.strafe * this.d.strafe;
+        fwd = p.weapon === 'knife' ? 1 : p.weapon === 'shotgun' ? (dist > 6 ? 1 : 0) : dist > 12 ? 0.6 : dist < 5 ? -0.6 : 0;
+        right = this.strafe * this.d.strafe * (p.weapon === 'knife' ? 0.35 : 1);
+        if (p.weapon === 'knife' && dist > 7 && ms.onGround && Math.random() < 0.02) this.wantJump = true;
         if (Math.random() < 0.003 * this.d.strafe && ms.onGround) this.crouchHold = 0.5; // slide
       }
       // weapon logic
       const lo = g.loadoutOf(p), prim = lo.primary, sec = lo.secondary;
-      const want = prim && !(prim === 'sniper' && dist < 9) && !(prim === 'shotgun' && dist > 26) ? prim : sec;
+      const want = prim && !(prim === 'sniper' && dist < 9) && !(prim === 'shotgun' && dist > 26) ? prim : sec || (prim ? prim : 'knife');
       if (p.weapon !== want && g.time >= p.reloadUntil && !(p.weapon === sec && want === prim && p.mag[prim] === 0)) g.switchWeapon(p, want);
       if (prim && p.weapon === prim && p.mag[prim] === 0 && dist < 12 && g.time < p.reloadUntil) g.switchWeapon(p, sec);
       if (p.weapon === sec && p.mag[sec] === 0 && prim) g.switchWeapon(p, prim);
@@ -312,7 +314,7 @@ export class Bot {
     if (this.crouchHold > 0) { this.crouchHold -= dt; inp.crouch = true; }
 
     // convert move intent (in moveYaw frame) to the movement yaw
-    inp.yaw = moveYaw; inp.fwd = fwd; inp.right = right;
+    inp.yaw = moveYaw; inp.fwd = fwd; inp.right = right; inp.speedMul = g.speedMulOf(p);
     stepMovement(ms, inp, dt, g.world);
   }
 }
