@@ -74,10 +74,27 @@ for (const seg of [$('diff-seg'), $('pause-seg')]) seg.addEventListener('click',
   if (game && game.isHost) game.setDifficulty(DIFFICULTIES[diffIdx]);
 });
 paintSeg();
-document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
-  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
-  document.querySelectorAll('.tab-body').forEach(x => x.classList.toggle('on', x.id === 'tab-' + t.dataset.tab));
-}));
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === name));
+  document.querySelectorAll('.tab-body').forEach(x => x.classList.toggle('on', x.id === 'tab-' + name));
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
+// the pause menu borrows the home page's settings & controls panel (same inputs, same handlers)
+function openPauseSettings() {
+  $('pause-settings-slot').appendChild($('settings-wrap'));
+  showTab('settings'); $('pause-settings-slot').scrollTop = 0;
+  document.querySelector('.pause-card .pause-cols').hidden = true; $('pause-sub').hidden = false;
+  document.querySelector('.pause-card').classList.add('sub');
+}
+function closePauseSettings() {
+  if ($('settings-wrap').parentElement !== $('settings-home')) $('settings-home').appendChild($('settings-wrap'));
+  rebinding = null; paintBinds();
+  document.querySelector('.pause-card .pause-cols').hidden = false; $('pause-sub').hidden = true;
+  document.querySelector('.pause-card').classList.remove('sub');
+}
+$('pause-settings').onclick = openPauseSettings;
+$('pause-back').onclick = closePauseSettings;
+document.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.defaultPrevented && !rebinding && !$('pause-sub').hidden && $('pause').style.display === 'flex') { e.preventDefault(); closePauseSettings(); } });
 // ---- map + mode selection
 let selMap = store.get('map', 'maple'); if (!MAP_LIST.find(m => m.id === selMap)) selMap = 'maple';
 let selMode = store.get('mode', 'ffa'); if (!MODES[selMode]) selMode = 'ffa';
@@ -185,7 +202,13 @@ const qSeg = $('quality-seg');
 const paintQ = () => qSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.q === settings.quality));
 qSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; settings.quality = b.dataset.q; store.set('quality', settings.quality); paintQ(); applyQuality(); });
 paintQ();
-$('kblock').checked = !!store.get('kblock', false); $('kblock').onchange = () => store.set('kblock', $('kblock').checked);
+$('kblock').checked = !!store.get('kblock', false);
+$('kblock').onchange = () => {
+  store.set('kblock', $('kblock').checked);
+  if (!game) return;   // in a match, apply it right away
+  if ($('kblock').checked) enterLockedFullscreen();
+  else { try { if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); if (document.fullscreenElement) document.exitFullscreen(); } catch { } }
+};
 async function enterLockedFullscreen() {
   if (!$('kblock').checked) return;
   try {
@@ -263,6 +286,7 @@ function leaveToMenu(msg = '') {
   try { if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); } catch { }
   clearInterval(pauseTimer);
   if (document.pointerLockElement) document.exitPointerLock();
+  closePauseSettings();
   $('pause').style.display = 'none'; $('hud').style.display = 'none'; $('menu').style.display = 'block';
   preview.start();
   const url = new URL(location.href); url.searchParams.delete('room'); history.replaceState(null, '', url);
@@ -271,7 +295,7 @@ function leaveToMenu(msg = '') {
 
 $('play-bots').onclick = () => start('offline');
 $('play-online').onclick = () => start('online');
-$('resume').onclick = () => { $('pause').style.display = 'none'; lock(); };
+$('resume').onclick = () => { closePauseSettings(); $('pause').style.display = 'none'; lock(); };
 $('copy-code').onclick = async () => {
   const code = game && game.roomCode; if (!code) return;
   const b = $('copy-code'); try { await navigator.clipboard.writeText(code); b.innerHTML = 'COPIED ✓'; } catch { b.innerHTML = `ROOM CODE · <b>${code}</b>`; }
@@ -305,7 +329,7 @@ $('panel').addEventListener('click', (e) => {
 });
 document.addEventListener('pointerlockchange', () => {
   if (!game) return;
-  if (document.pointerLockElement === canvas) { $('pause').style.display = 'none'; game.paused = false; }
+  if (document.pointerLockElement === canvas) { closePauseSettings(); $('pause').style.display = 'none'; game.paused = false; }
   else if (!game.forceInput && !game.cursorFree) {
     game.input.keys.clear(); game.input.mouseL = false; game.input.mouseR = false;
     $('pause').style.display = 'flex';

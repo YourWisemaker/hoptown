@@ -122,8 +122,12 @@ button { font: inherit; cursor: pointer; }
 .tab.on { background: var(--k); color: var(--y); transform: translate(3px, 3px); box-shadow: none; }
 .tab-body { display: none; }
 .tab-body.on { display: block; }
+/* tabs share one grid cell, so the card is always as tall as the tallest tab (no jump when switching) */
+.tab-stack { display: grid; }
+.tab-stack > .tab-body { display: block; grid-area: 1 / 1; visibility: hidden; min-width: 0; }
+.tab-stack > .tab-body.on { visibility: visible; }
 #tab-settings { display: none; grid-template-columns: repeat(3, 1fr); gap: 0 26px; align-items: start; }
-#tab-settings.on { display: grid; }
+#tab-settings.on, .tab-stack > #tab-settings { display: grid; }
 .checks { display: flex; gap: 14px; align-items: center; }
 .chk { display: flex; align-items: center; gap: 8px; font: 700 12px 'Space Mono', monospace; letter-spacing: 1px; cursor: pointer; }
 .chk input { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border: var(--bd); border-radius: 6px; background: #fff; box-shadow: 2px 2px 0 var(--k); display: grid; place-items: center; margin: 0; }
@@ -137,7 +141,7 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 
 @media (max-width: 980px) {
   .nb { grid-template-columns: 1fr 1fr; grid-template-areas: "nav nav" "head head" "prev prev" "solo online" "tabs tabs"; }
-  #tab-settings.on { grid-template-columns: 1fr; }
+  #tab-settings { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) { .nb { grid-template-columns: 1fr; grid-template-areas: "nav" "head" "prev" "solo" "online" "tabs"; } .nb-head { flex-direction: column; } }
 
@@ -748,3 +752,17 @@ body.screen-open #menu { overflow: hidden; }
 #waypoints .wp.off { opacity: .85; } #waypoints .wp.off b { display: none; }
 #hud.kc #waypoints, #hud.kc #objcard { display: none !important; }
 .ab.off { display: none; }
+
+/* pause menu: settings & controls sub-view (the home page's panel is moved in while it's open) */
+#pause-settings { margin: 0; }
+.pause-card.sub { width: min(940px, 96vw); }
+.pause-card.sub .card-head h2::after { content: ' · SETTINGS'; }
+#pause-sub { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+#pause-sub[hidden] { display: none; }
+#pause-sub .sub-head { display: flex; align-items: center; gap: 14px; }
+#pause-sub .sub-head .btn { width: auto; margin: 0; }
+#pause-settings-slot { background: #fff; border: var(--bd); border-radius: 12px; padding: 16px 16px 4px; height: min(560px, calc(96vh - 170px)); overflow: auto; overscroll-behavior: contain; }
+#pause-settings-slot .checks { flex-wrap: wrap; }
+.pause-cols[hidden] { display: none; }
+.tab-stack > .tab-body { align-self: start; }
+#tab-settings { align-content: start; }

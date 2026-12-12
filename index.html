@@ -76,8 +76,10 @@
       <p id="status" class="mono hint"></p>
     </section>
 
-    <section class="card tabs">
+    <section class="card tabs" id="settings-home">
+      <div id="settings-wrap">
       <div class="tab-bar"><button type="button" class="tab on" data-tab="controls">CONTROLS</button><button type="button" class="tab" data-tab="settings">SETTINGS</button></div>
+      <div class="tab-stack">
       <div class="tab-body on" id="tab-controls">
         <div class="binds-head"><span class="mono">CLICK A KEY TO CHANGE IT · ESC CANCELS · BACKSPACE CLEARS</span><button type="button" class="btn ghost sm" id="binds-reset">RESET DEFAULTS</button></div>
         <div class="binds" id="binds"></div>
@@ -89,6 +91,8 @@
         <div class="field"><label class="mono" for="volume">VOLUME <b id="volume-val"></b></label><input id="volume" type="range" min="0" max="1" step="0.05"></div>
         <div class="field"><span class="mono lbl">GRAPHICS QUALITY</span><div class="seg seg3" id="quality-seg"><button type="button" data-q="low">LOW</button><button type="button" data-q="medium">MEDIUM</button><button type="button" data-q="high">HIGH</button></div></div>
         <div class="checks"><label class="chk"><input id="invert" type="checkbox"><span>INVERT Y</span></label><label class="chk"><input id="showfps" type="checkbox"><span>SHOW FPS</span></label><label class="chk"><input id="killcam-on" type="checkbox"><span>KILLCAM</span></label><label class="chk" title="Goes fullscreen and keeps keys like Ctrl+W inside the game (Chrome / Edge)"><input id="kblock" type="checkbox"><span>FULLSCREEN · LOCK BROWSER SHORTCUTS</span></label></div>
+      </div>
+      </div>
       </div>
     </section>
   </div>
@@ -188,6 +192,7 @@
       <div class="pcol">
         <p id="pause-room" class="mono hint"></p>
         <button id="resume" class="go">RESUME <span>→</span></button>
+        <button id="pause-settings" class="btn">SETTINGS &amp; CONTROLS</button>
         <div id="pause-online">
           <div class="copyrow">
             <button id="copy-link" class="btn">COPY INVITE LINK</button>
@@ -217,6 +222,10 @@
           <button id="apply-match" class="btn">APPLY &amp; RESTART</button>
         </div>
       </div>
+    </div>
+    <div id="pause-sub" hidden>
+      <div class="sub-head"><button type="button" class="btn ghost sm" id="pause-back">← BACK</button><span class="mono hint">Changes save automatically and apply right away</span></div>
+      <div id="pause-settings-slot"></div>
     </div>
   </div>
 </div>

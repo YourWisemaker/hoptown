@@ -17,6 +17,7 @@ A fast-movement multiplayer arena shooter that runs in the browser, built with T
 - **Attachments:** each gun has muzzle, barrel, magazine and grip slots (suppressor, compensator, long barrel, extended mag, laser and more). Attachments unlock with kills on that gun.
 - **Progression:** you level up from XP for kills, objectives and wins. Levels unlock guns, character skins and weapon finishes, and 21 achievements unlock special skins. There is an end-of-match XP breakdown and award shout-outs (MVP, best streak and so on).
 - **Menus:** a Locker (skins and finishes, with a 3D preview), an Armory (every gun, live stats, attachments and a 3D preview) and a Profile (career stats and achievements). For now your account is a local guest profile, and you can back it up with a save code.
+- **Settings:** sensitivity, field of view, volume, graphics quality, invert Y, FPS counter, killcam and fullscreen key lock, plus rebindable controls. They live on the home page and in the pause menu (**SETTINGS & CONTROLS**), and every change applies straight away.
 - **Killcam:** after you die, a replay from your killer's view with slow motion at the moment of the kill. A final killcam plays at the end of the match.
 - **Utility:** frag grenades (with knockback) and a blink disc you throw and then teleport to
 - **Maps** (original layouts, built from classic arena-design principles):
@@ -100,7 +101,7 @@ Add `?local=1` to the URL to test multiplayer between tabs of the same browser w
 
 ### Tests
 
-`test/` has 54 headless-browser scripts (Puppeteer). They open several game clients in one browser over the local transport and check real behaviour: joining, mode rules, rounds and the plant economy, host migration (close the host and check the match continues), map integrity, combat, movement and frame-time performance. Start the dev server, then run any script:
+`test/` has 56 headless-browser scripts (Puppeteer). They open several game clients in one browser over the local transport and check real behaviour: joining, mode rules, rounds and the plant economy, host migration (close the host and check the match continues), map integrity, combat, movement and frame-time performance. Start the dev server, then run any script:
 
 ```
 npm run serve &
