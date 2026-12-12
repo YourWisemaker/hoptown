@@ -14,6 +14,14 @@
 <div id="menu">
   <div class="ticker"><div class="ticker-track"><span>BUNNY HOP ✦ SLIDE ✦ DOUBLE JUMP ✦ BLINK ✦ FRAG OUT ✦ PUMP SHOTGUN ✦ HAND CANNON ✦ PLANT &amp; DEFUSE ✦ </span><span>BUNNY HOP ✦ SLIDE ✦ DOUBLE JUMP ✦ BLINK ✦ FRAG OUT ✦ PUMP SHOTGUN ✦ HAND CANNON ✦ PLANT &amp; DEFUSE ✦ </span></div></div>
   <div class="nb">
+    <nav class="nb-nav">
+      <button type="button" id="prof-chip" class="prof-chip" data-screen="profile" title="Your profile"></button>
+      <div class="nav-btns">
+        <button type="button" class="navb" data-screen="locker">LOCKER<i id="nav-new" class="nbadge" style="display:none"></i></button>
+        <button type="button" class="navb" data-screen="armory">ARMORY</button>
+        <button type="button" class="navb" data-screen="profile">PROFILE</button>
+      </div>
+    </nav>
     <header class="nb-head">
       <h1 class="logo">HOP<br>TOWN<span class="sticker">4 MAPS · 6 MODES · 7 GUNS</span></h1>
       <div class="head-meta">
@@ -28,12 +36,7 @@
         </div>
         <div class="field lo-field">
           <span class="mono lbl">LOADOUT</span>
-          <button type="button" class="lo-btn" id="lo-btn" aria-haspopup="true" aria-expanded="false"><span id="lo-sum"></span><b>EDIT</b></button>
-          <div class="gpop lo-pop" id="lo-pop" hidden><div class="pop-head"><span class="mono lbl">LOADOUT · FFA / TDM / CTF</span><button type="button" class="pop-x" data-close="lo-pop" aria-label="Close">✕</button></div>
-            <div class="mono lbl sub">PRIMARY</div><div class="lo-grid" id="lo-primary"></div>
-            <div class="mono lbl sub">SIDEARM</div><div class="lo-grid two" id="lo-secondary"></div>
-            <p class="mono hint">In plant mode you buy weapons instead. Change it in game with <kbd>B</kbd>.</p>
-            <button type="button" class="btn sm" data-close="lo-pop">DONE</button></div>
+          <button type="button" class="lo-btn" id="lo-btn" data-screen="armory"><span id="lo-sum"></span><b>ARMORY</b></button>
         </div>
       </div>
     </header>
@@ -128,6 +131,7 @@
   <div id="money" style="display:none"></div>
   <div id="ggbar" style="display:none"></div>
   <div id="killcam" style="display:none"></div>
+  <div id="toasts"></div>
   <div id="minimap"><canvas id="mm"></canvas><span class="mm-key">M</span></div>
   <div id="bigmap"><div class="bm-card"><div class="bm-head"><b>MAP</b><span class="mono">TEAMMATES · SPOTTED ENEMIES · DEATHS · FLAGS</span><span class="mono">M TO CLOSE</span></div><canvas id="bm"></canvas>
     <div class="bm-legend mono"><span><i class="lg you"></i>YOU</span><span><i class="lg ally"></i>TEAMMATE</span><span><i class="lg enemy"></i>SPOTTED ENEMY (1s)</span><span><i class="lg dead">✕</i>TEAMMATE DIED</span><span><i class="lg flag"></i>FLAG</span></div></div></div>
@@ -166,6 +170,7 @@
   <div id="scoreboard">
     <div class="sb-card">
       <h2 id="sb-title"></h2>
+      <div id="sb-extra"></div>
       <table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>K</th><th>D</th><th>Best streak</th><th>Rounds</th><th></th></tr></thead><tbody id="sb-body"></tbody></table>
       <p id="sb-footer"></p>
     </div>
@@ -211,6 +216,8 @@
     </div>
   </div>
 </div>
+
+<div id="screen" class="screen" hidden></div>
 
 <noscript>Hoptown needs JavaScript and WebGL.</noscript>
 <script type="module" src="dist/game.js"></script>

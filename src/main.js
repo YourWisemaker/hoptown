@@ -11,6 +11,8 @@ import { MenuPreview } from './preview.js';
 import { MAP_LIST, PLANT_MAPS } from './maps/index.js';
 import { MODES, RULE_OPTIONS, defaultRules, resolveRules, fmtTime, fmtLimit, timeOptions } from './modes.js';
 import { stepMovement, makeMoveState, emptyInput } from './movement.js';
+import { profile } from './profile.js';
+import { initScreens, paintChip } from './screens.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -145,7 +147,6 @@ function wirePop(btnId, popId) {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) set(false); });
 }
 wirePop('rules-btn', 'rules-pop');
-wirePop('lo-btn', 'lo-pop');
 wirePop('pause-rules-btn', 'pause-rules-pop');
 $('map-sel').addEventListener('click', (e) => { const b = e.target.closest('.mapbtn'); if (!b) return; if (!mapOk(b.dataset.map, selMode)) { selMode = 'ffa'; store.set('mode', selMode); } selMap = b.dataset.map; store.set('map', selMap); paintSel(); preview.setMap(selMap); });
 $('mode-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; selMode = b.dataset.m; store.set('mode', selMode); if (!mapOk(selMap, selMode)) { selMap = PLANT_MAPS[0]; store.set('map', selMap); preview.setMap(selMap); } paintSel(); });
@@ -197,23 +198,27 @@ $('invert').checked = settings.invert; $('invert').onchange = () => { settings.i
 let loadout = { ...DEFAULT_LOADOUT, ...store.get('loadout', {}) };
 if (!PRIMARIES.includes(loadout.primary)) loadout.primary = DEFAULT_LOADOUT.primary;
 if (!SECONDARIES.includes(loadout.secondary)) loadout.secondary = DEFAULT_LOADOUT.secondary;
-const WTAG = { rifle: 'ALL-ROUND', smg: 'FAST · CLOSE', shotgun: 'CLOSE · 1-PUMP', sniper: 'LONG · 1-TAP HEAD', pistol: 'QUICK', hcannon: 'HEAVY · 1-TAP HEAD' };
-function paintLoadout() {
-  const tile = (w, slot) => `<button type="button" class="lo-tile${loadout[slot] === w ? ' on' : ''}" data-w="${w}" data-slot="${slot}">${ICONS[w]}<span>${WEAPONS[w].name.toUpperCase()}</span><small>${WTAG[w]}</small></button>`;
-  $('lo-primary').innerHTML = PRIMARIES.map(w => tile(w, 'primary')).join('');
-  $('lo-secondary').innerHTML = SECONDARIES.map(w => tile(w, 'secondary')).join('');
-  $('lo-sum').textContent = `${WEAPONS[loadout.primary].name.toUpperCase()} + ${WEAPONS[loadout.secondary].name.toUpperCase()}`;
+// locked guns (e.g. after a progress reset) fall back to the defaults
+function validLoadout(lo) {
+  const out = { ...lo };
+  if (!PRIMARIES.includes(out.primary) || !profile.gunUnlocked(out.primary)) out.primary = DEFAULT_LOADOUT.primary;
+  if (!SECONDARIES.includes(out.secondary) || !profile.gunUnlocked(out.secondary)) out.secondary = DEFAULT_LOADOUT.secondary;
+  return out;
 }
-function setMenuLoadout(lo) { loadout = { ...loadout, ...lo }; store.set('loadout', loadout); paintLoadout(); }
-$('lo-pop').addEventListener('click', (e) => { const b = e.target.closest('.lo-tile'); if (!b) return; setMenuLoadout({ [b.dataset.slot]: b.dataset.w }); });
+loadout = validLoadout(loadout);
+function paintLoadout() { $('lo-sum').textContent = `${WEAPONS[loadout.primary].name.toUpperCase()} + ${WEAPONS[loadout.secondary].name.toUpperCase()}`; }
+function setMenuLoadout(lo) { loadout = validLoadout({ ...loadout, ...lo }); store.set('loadout', loadout); paintLoadout(); }
 paintLoadout();
+initScreens({ getColor: () => color, getName: () => ($('name').value || 'Player').trim().slice(0, 16) || 'Player', getLoadout: () => loadout, setLoadout: (lo) => setMenuLoadout(lo) });
+$('name').addEventListener('input', () => paintChip());
+profile.onChange(() => { loadout = validLoadout(loadout); paintLoadout(); });
 
 function commonOpts() {
   const name = ($('name').value || 'Player').trim().slice(0, 16) || 'Player';
   store.set('name', name);
   store.set('bots', +$('bots').value);
   store.set('difficulty', DIFFICULTIES[diffIdx]);
-  return { name, color, settings, bots: +$('bots').value, difficulty: DIFFICULTIES[diffIdx], map: selMap, mode: selMode, rules: rulesFor(selMode), loadout: { ...loadout }, onLoadout: (lo) => setMenuLoadout(lo),
+  return { name, color, settings, skin: profile.skin, finish: profile.finish, bots: +$('bots').value, difficulty: DIFFICULTIES[diffIdx], map: selMap, mode: selMode, rules: rulesFor(selMode), loadout: { ...loadout }, onLoadout: (lo) => setMenuLoadout(lo),
     panelCursor: (open) => { if (!game || game.forceInput) return; game.cursorFree = open; if (open) { if (document.pointerLockElement) document.exitPointerLock(); } else lock(); } };
 }
 

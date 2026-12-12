@@ -6,6 +6,56 @@ import { WEAPONS } from './config.js';
 
 // ------------------------------------------------------------------ helpers
 const mats = {};
+
+// procedural finish patterns (canvas textures, made once)
+const texCache = {};
+export function finishTex(kind, tint) {
+  const key = kind + (tint || '');
+  if (texCache[key]) return texCache[key];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  if (kind === 'carbon') {
+    g.fillStyle = '#1c1e22'; g.fillRect(0, 0, 64, 64);
+    for (let y = 0; y < 64; y += 8) for (let x = 0; x < 64; x += 8) { g.fillStyle = ((x + y) / 8) % 2 ? '#2e3138' : '#16181b'; g.fillRect(x, y, 8, 4); g.fillStyle = ((x + y) / 8) % 2 ? '#16181b' : '#2e3138'; g.fillRect(x, y + 4, 8, 4); }
+  } else if (kind === 'tiger') {
+    g.fillStyle = '#ec8a2c'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#16120e';
+    for (let i = 0; i < 7; i++) { g.beginPath(); const y = i * 10 + 2; g.moveTo(0, y); g.bezierCurveTo(20, y + 6, 40, y - 4, 64, y + 3); g.lineTo(64, y + 6); g.bezierCurveTo(40, y + 1, 20, y + 10, 0, y + 4); g.fill(); }
+  } else if (kind === 'digital') {
+    const cols = tint ? ['#16240f', '#2b4a14', tint, '#0c1408'] : ['#2f6fb3', '#1d4a80', '#7cc1ff', '#12263f'];
+    for (let y = 0; y < 64; y += 4) for (let x = 0; x < 64; x += 4) { g.fillStyle = cols[Math.floor(Math.abs(Math.sin(x * 12.9 + y * 78.2) * 4373) % cols.length)]; g.fillRect(x, y, 4, 4); }
+  } else if (kind === 'magma') {
+    g.fillStyle = '#140a06'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#ff6a10'; g.lineWidth = 2;
+    for (let i = 0; i < 9; i++) { g.beginPath(); let x = (i * 23) % 64, y = (i * 37) % 64; g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (Math.sin(i * 3 + k) * 14); y += 10; g.lineTo(x, y); } g.stroke(); }
+  } else if (kind === 'hazard') {
+    g.fillStyle = '#ffd60a'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#141414';
+    for (let i = -64; i < 128; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 8, 0); g.lineTo(i + 8 - 64, 64); g.lineTo(i - 64, 64); g.fill(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter;
+  return (texCache[key] = t);
+}
+const FACTORY = {};
+// recolour the shared gun materials for a weapon finish (all first-person guns share them)
+export function applyFinish(f) {
+  for (const k of ['poly', 'metal']) {
+    const m = mats[k]; if (!m) continue;
+    if (!FACTORY[k]) FACTORY[k] = { color: m.color.clone(), metalness: m.metalness, roughness: m.roughness };
+    const F = FACTORY[k];
+    m.map = null; m.emissiveMap = null; m.emissive.set('#000'); m.emissiveIntensity = 0;
+    m.color.copy(F.color); m.metalness = F.metalness; m.roughness = F.roughness;
+    if (!f || f.id === 'factory') { m.needsUpdate = true; continue; }
+    if (k === 'poly') {
+      if (f.tex) { m.map = finishTex(f.tex, f.tint); m.color.set('#ffffff'); } else m.color.set(f.poly);
+      if (f.glow) { m.emissive.set(f.glow); m.emissiveIntensity = f.tex === 'magma' ? 1.2 : 0.25; if (f.tex === 'magma') m.emissiveMap = m.map; }
+    } else m.color.set(f.metal);
+    if (f.shiny) { m.metalness = 0.9; m.roughness = 0.22; }
+    m.needsUpdate = true;
+  }
+}
+// sleeves and gloves follow your character skin
+export function applySkinArms(sk) {
+  if (mats.sleeve) mats.sleeve.color.set(sk ? sk.suit : '#3d4757');
+  if (mats.glove) mats.glove.color.set(sk ? sk.dark : '#262a31');
+}
 function M(key, color, o = {}) {
   if (!mats[key]) mats[key] = new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.2, ...o });
   return mats[key];

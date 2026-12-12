@@ -1,0 +1,145 @@
+// Player profile: level, XP, career stats, achievements, unlocks and equipped cosmetics.
+// For now this is a local "guest" account saved in the browser (localStorage). Everything goes
+// through load()/save() so a cloud account can replace the storage later without touching the
+// rest of the game. Export / import codes let players back their progress up meanwhile.
+import { SKINS, FINISHES, ACHIEVEMENTS, GUN_UNLOCKS, levelFromXp, xpToNext } from './cosmetics.js';
+import { WEAPONS } from './config.js';
+
+const KEY = 'hoptown.profile';
+export const XP = { kill: 100, head: 25, knife: 50, streak: 25, objective: 150, capture: 250, infect: 100, survive: 300, match: 250, win: 500, podium: 150 };
+
+const STAT_KEYS = ['kills', 'deaths', 'headshots', 'knifeKills', 'nadeKills', 'airKills', 'slideKills', 'wallbangKills', 'longKills', 'marksmanKills',
+  'bestStreak', 'matches', 'wins', 'ggWins', 'infections', 'survived', 'plants', 'defuses', 'captures', 'playTime'];
+
+function fresh() {
+  return {
+    v: 1, id: 'guest-' + Math.random().toString(36).slice(2, 10), created: Date.now(), account: 'guest',
+    xp: 0, stats: Object.fromEntries(STAT_KEYS.map(k => [k, 0])), gunKills: {}, ach: {},
+    equip: { skin: 'default', finish: 'factory', att: {} }, seen: {},
+  };
+}
+
+class Profile {
+  constructor() { this.listeners = new Set(); this.load(); this.session = null; }
+
+  load() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { d = null; }
+    this.d = Object.assign(fresh(), d || {});
+    this.d.stats = Object.assign(fresh().stats, this.d.stats || {});
+    this.d.equip = Object.assign({ skin: 'default', finish: 'factory', att: {} }, this.d.equip || {});
+    if (!d) this.save();
+  }
+  save() { try { localStorage.setItem(KEY, JSON.stringify(this.d)); } catch { } for (const f of this.listeners) f(this); }
+  onChange(f) { this.listeners.add(f); return () => this.listeners.delete(f); }
+
+  get lv() { return levelFromXp(this.d.xp); }
+  get level() { return this.lv.level; }
+  stat(k) { return k === 'level' ? this.level : (this.d.stats[k] || 0); }
+
+  // ---------------------------------------------------------------- unlocks
+  unlocked(u) { return !u || (u.level ? this.level >= u.level : !!this.d.ach[u.ach]); }
+  gunUnlocked(id) { const lv = GUN_UNLOCKS[id]; return !lv || this.level >= lv; }
+  skinUnlocked(id) { const s = SKINS.find(x => x.id === id); return !!s && this.unlocked(s.unlock); }
+  finishUnlocked(id) { const f = FINISHES.find(x => x.id === id); return !!f && this.unlocked(f.unlock); }
+  get skin() { return this.skinUnlocked(this.d.equip.skin) ? this.d.equip.skin : 'default'; }
+  get finish() { return this.finishUnlocked(this.d.equip.finish) ? this.d.equip.finish : 'factory'; }
+  equip(kind, id) {
+    if (kind === 'skin' && this.skinUnlocked(id)) this.d.equip.skin = id;
+    if (kind === 'finish' && this.finishUnlocked(id)) this.d.equip.finish = id;
+    this.save();
+  }
+  attachments(gun) { return { ...(this.d.equip.att[gun] || {}) }; }
+  setAttachment(gun, slot, id) { const a = this.d.equip.att[gun] = this.d.equip.att[gun] || {}; if (id) a[slot] = id; else delete a[slot]; this.save(); }
+  gunKills(id) { return this.d.gunKills[id] || 0; }
+  achProgress(a) { return Math.min(1, this.stat(a.stat) / a.goal); }
+  isNew(id) { return !this.d.seen[id]; }
+  markSeen(ids) { for (const id of ids) this.d.seen[id] = 1; this.save(); }
+
+  // everything that unlocks once a condition is met, for "NEW" badges and the match summary
+  unlockList() {
+    const out = [];
+    for (const s of SKINS) if (this.unlocked(s.unlock)) out.push({ id: 'skin:' + s.id, kind: 'skin', name: s.name });
+    for (const f of FINISHES) if (this.unlocked(f.unlock)) out.push({ id: 'finish:' + f.id, kind: 'finish', name: f.name });
+    for (const [g, lv] of Object.entries(GUN_UNLOCKS)) if (this.level >= lv && WEAPONS[g]) out.push({ id: 'gun:' + g, kind: 'gun', name: WEAPONS[g].name });
+    return out;
+  }
+
+  // ---------------------------------------------------------------- a match in progress
+  startMatch(mode) {
+    this.session = { mode, xp: 0, lines: {}, startLevel: this.level, startUnlocks: new Set(this.unlockList().map(u => u.id)), startAch: new Set(Object.keys(this.d.ach)), t0: performance.now(), kills: 0 };
+  }
+  _xp(amount, reason) {
+    if (!this.session || amount <= 0) return;
+    this.session.xp += amount; this.d.xp += amount;
+    this.session.lines[reason] = (this.session.lines[reason] || 0) + amount;
+  }
+  _bump(k, n = 1) { this.d.stats[k] = (this.d.stats[k] || 0) + n; }
+  _checkAch() {
+    const got = [];
+    for (const a of ACHIEVEMENTS) if (!this.d.ach[a.id] && this.stat(a.stat) >= a.goal) { this.d.ach[a.id] = Date.now(); got.push(a); }
+    return got;
+  }
+
+  // e: { weapon, head, air, slide, wallbang, dist, streak }
+  onKill(e) {
+    if (!this.session) return [];
+    this._bump('kills'); this.session.kills++;
+    if (e.head) this._bump('headshots');
+    if (e.weapon === 'knife') this._bump('knifeKills');
+    if (e.weapon === 'grenade') this._bump('nadeKills');
+    if (e.air) this._bump('airKills');
+    if (e.slide) this._bump('slideKills');
+    if (e.wallbang) this._bump('wallbangKills');
+    if (e.dist >= 40) this._bump('longKills');
+    if (e.weapon === 'sniper' || e.weapon === 'dmr') this._bump('marksmanKills');
+    if (e.weapon) this.d.gunKills[e.weapon] = (this.d.gunKills[e.weapon] || 0) + 1;
+    if (e.streak > this.d.stats.bestStreak) this.d.stats.bestStreak = e.streak;
+    this._xp(XP.kill, 'Kills');
+    if (e.head) this._xp(XP.head, 'Headshots');
+    if (e.weapon === 'knife') this._xp(XP.knife, 'Knife kills');
+    if (e.streak >= 3) this._xp(XP.streak, 'Streaks');
+    if (e.infect) { this._bump('infections'); this._xp(XP.infect, 'Infections'); }
+    const got = this._checkAch(); this.save(); return got;
+  }
+  onDeath() { if (this.session) { this._bump('deaths'); this.save(); } }
+  onObjective(kind) {
+    if (!this.session) return [];
+    if (kind === 'plant') { this._bump('plants'); this._xp(XP.objective, 'Objectives'); }
+    if (kind === 'defuse') { this._bump('defuses'); this._xp(XP.objective, 'Objectives'); }
+    if (kind === 'capture') { this._bump('captures'); this._xp(XP.capture, 'Objectives'); }
+    const got = this._checkAch(); this.save(); return got;
+  }
+
+  // r: { won, podium, ggWin, survived }  -> summary for the end-of-match card
+  finishMatch(r) {
+    const S = this.session;
+    if (!S) return null;
+    this._bump('matches'); this._xp(XP.match, 'Match played');
+    if (r.won) { this._bump('wins'); this._xp(XP.win, 'Victory'); }
+    else if (r.podium) this._xp(XP.podium, 'Top three');
+    if (r.ggWin) this._bump('ggWins');
+    if (r.survived) { this._bump('survived'); this._xp(XP.survive, 'Survived'); }
+    this._bump('playTime', Math.round((performance.now() - S.t0) / 1000));
+    const ach = this._checkAch();
+    const allAch = ACHIEVEMENTS.filter(a => this.d.ach[a.id] && !S.startAch.has(a.id));
+    const unlocks = this.unlockList().filter(u => !S.startUnlocks.has(u.id));
+    const lv = this.lv;
+    const out = { xp: S.xp, lines: Object.entries(S.lines), fromLevel: S.startLevel, level: lv.level, into: lv.into, need: lv.need, achievements: allAch, newAtEnd: ach, unlocks };
+    this.session = null;
+    this.save();
+    return out;
+  }
+
+  // ---------------------------------------------------------------- backup codes
+  exportCode() { return btoa(unescape(encodeURIComponent(JSON.stringify(this.d)))); }
+  importCode(code) {
+    const d = JSON.parse(decodeURIComponent(escape(atob(String(code).trim()))));
+    if (!d || typeof d.xp !== 'number' || !d.stats) throw new Error('not a Hoptown save');
+    localStorage.setItem(KEY, JSON.stringify(d)); this.load(); this.save();
+  }
+  reset() { this.d = fresh(); this.save(); }
+}
+
+export const profile = new Profile();
+export { xpToNext };

@@ -360,12 +360,14 @@ export class PlantMode {
   }
   _onPlanted(by) {
     const g = this.g, p = g.players.get(by);
+    if (p) { p.mObj = (p.mObj || 0) + 1; if (p.isLocal) g.onLocalObjective('plant'); }
     g.hud.announce('CHARGE PLANTED', `Site ${this.ch.site} · ${PLANT.fuse}s`);
     if (p) g.hud.feedText(`${p.name} planted the charge at ${this.ch.site}`, '#ff6b3d');
     sfx.planted();
   }
   _onDefused(by) {
     const g = this.g, p = g.players.get(by);
+    if (p) { p.mObj = (p.mObj || 0) + 1; if (p.isLocal) g.onLocalObjective('defuse'); }
     if (p) g.hud.feedText(`${p.name} defused the charge`, '#3ec1ff');
     sfx.defused();
   }

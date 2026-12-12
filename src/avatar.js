@@ -1,6 +1,7 @@
 // Original blocky "hop-bot" character with a procedural, direction-aware animation rig.
 import * as THREE from 'three';
 import { mergeByMaterial, bakeVertexColors } from './merge.js';
+import { skinById } from './cosmetics.js';
 
 const VC_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1 });
 
@@ -35,10 +36,40 @@ export function makeNameTag(text, color) {
 
 const POSE_KEYS = ['hipY', 'lean', 'side', 'twist', 'thL', 'thR', 'knL', 'knR', 'thLz', 'thRz'];
 
+// helmet decorations per skin
+function topper(head, kind, sk, plate, dark, glow) {
+  const gold = mat('#e0b040', null, { metalness: 0.85, roughness: 0.3 });
+  if (kind === 'antenna0') box(head, 0.04, 0.16, 0.04, plate, 0.13, 0.46, 0.06);
+  else if (kind === 'antenna') { box(head, 0.03, 0.3, 0.03, dark, 0.12, 0.52, 0.06); box(head, 0.07, 0.07, 0.07, glow || plate, 0.12, 0.69, 0.06); }
+  else if (kind === 'cap') { box(head, 0.4, 0.07, 0.4, dark, 0, 0.42, 0.01); box(head, 0.36, 0.03, 0.16, dark, 0, 0.395, -0.25); box(head, 0.12, 0.05, 0.02, plate, 0, 0.42, -0.2); }
+  else if (kind === 'ears') {
+    const tall = sk.earsTall;
+    for (const sx of [-1, 1]) {
+      const e = box(head, 0.07, tall ? 0.32 : 0.14, 0.06, mat(sk.suit), sx * 0.11, tall ? 0.55 : 0.46, 0.02);
+      e.rotation.z = -sx * (tall ? 0.12 : 0.35);
+      box(head, 0.035, tall ? 0.22 : 0.08, 0.02, plate, sx * (tall ? 0.115 : 0.105), tall ? 0.55 : 0.46, -0.015).rotation.z = -sx * (tall ? 0.12 : 0.35);
+    }
+  } else if (kind === 'fin') { box(head, 0.05, 0.16, 0.3, plate, 0, 0.47, 0.03); }
+  else if (kind === 'mohawk') { for (let i = 0; i < 5; i++) box(head, 0.06, 0.1 + (i % 2) * 0.03, 0.06, glow || plate, 0, 0.45 + (i % 2) * 0.015, -0.14 + i * 0.07); }
+  else if (kind === 'horns') {
+    const bone = mat('#e8e0cc');
+    for (const sx of [-1, 1]) { const h = box(head, 0.06, 0.2, 0.06, bone, sx * 0.2, 0.44, 0); h.rotation.z = -sx * 0.6; const t = box(head, 0.045, 0.12, 0.045, bone, sx * 0.27, 0.55, 0); t.rotation.z = -sx * 0.15; }
+  } else if (kind === 'halo') {
+    const g = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 6, 20), mat(sk.glow || '#ffe680', sk.glow || '#ffe680'));
+    g.rotation.x = Math.PI / 2; g.position.set(0, 0.56, 0); head.add(g);
+  } else if (kind === 'crown') {
+    box(head, 0.4, 0.06, 0.4, gold, 0, 0.41, 0);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; box(head, 0.06, 0.1, 0.06, gold, Math.cos(a) * 0.17, 0.48, Math.sin(a) * 0.17); }
+  }
+}
+
 export class Avatar {
-  constructor(color, name) {
+  constructor(color, name, skinId = 'default') {
     this.color = color;
-    const suit = mat('#2a2f3a'), plate = mat(color), dark = mat('#14161b'), visor = mat('#0b0c10', color), joint = mat('#4b5262');
+    const sk = this.skin = skinById(skinId);
+    const metal = sk.metal ? { metalness: 0.85, roughness: 0.28 } : {};
+    const suit = mat(sk.suit, null, metal), plate = mat(color), dark = mat(sk.dark), visor = mat('#0b0c10', sk.visor || color), joint = mat(sk.joint, null, metal);
+    const glow = sk.glow ? mat(sk.glow, sk.glow) : null;
     this.root = new THREE.Group();
     this.body = group(this.root);                        // falls over on death
     this.hips = group(this.body, 0, 0.9, 0);
@@ -68,7 +99,22 @@ export class Avatar {
     box(this.head, 0.36, 0.32, 0.36, suit, 0, 0.2, 0);
     box(this.head, 0.32, 0.11, 0.04, visor, 0, 0.22, -0.18);
     box(this.head, 0.38, 0.06, 0.38, plate, 0, 0.37, 0);
-    box(this.head, 0.04, 0.16, 0.04, plate, 0.13, 0.46, 0.06);
+    topper(this.head, sk.topper || 'antenna0', sk, plate, dark, glow);
+    // skin patterns: glowing trim lines, camo blotches or hazard chevrons
+    if (sk.pattern === 'stripe') {
+      const tm = glow || plate;
+      for (const sx of [-1, 1]) { box(this.torso, 0.03, 0.4, 0.31, tm, sx * 0.255, 0.26, 0); box(this.torso, 0.02, 0.02, 0.32, tm, sx * 0.3, 0.535, 0); }
+      for (const l of this.legs) { box(l.th, 0.03, 0.3, 0.02, tm, 0.087, -0.2, -0.1); box(l.kn, 0.03, 0.28, 0.02, tm, 0.077, -0.2, -0.087); }
+    } else if (sk.pattern === 'camo') {
+      const cm = sk.camo.map(c => mat(c));
+      const spots = [[0.14, 0.36, -0.16, 0.14, 0.1], [-0.12, 0.2, -0.155, 0.16, 0.09], [0.02, 0.12, 0.155, 0.2, 0.1], [-0.18, 0.38, 0.155, 0.1, 0.12]];
+      spots.forEach(([x, y, z, w, h], i) => box(this.torso, w, h, 0.012, cm[i % cm.length], x, y, z + Math.sign(z) * 0.006));
+      this.legs.forEach((l, i) => { box(l.th, 0.172, 0.1, 0.205, cm[i % cm.length], 0, -0.3, 0); box(l.kn, 0.155, 0.09, 0.175, cm[(i + 1) % cm.length], 0, -0.27, 0); });
+    } else if (sk.pattern === 'hazard') {
+      const y = mat('#ffd60a'), k = mat('#111111');
+      for (let i = 0; i < 3; i++) { const b = box(this.torso, 0.08, 0.26, 0.01, i % 2 ? k : y, -0.14 + i * 0.1, 0.27, -0.195); b.rotation.z = 0.5; }
+    }
+
     // arms (shoulder -> elbow), posed to hold the weapon
     this.arms = [];
     for (const sx of [-1, 1]) {

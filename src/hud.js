@@ -219,6 +219,33 @@ export class Hud {
   }
   killcamSlow(on) { const el = document.querySelector('#killcam .kc-slow'); if (el) this._cls(el, 'on', on); }
 
+  achievement(a) {
+    const t = document.createElement('div');
+    t.className = 'toast ach'; t.innerHTML = `<i>★</i><div><small>ACHIEVEMENT UNLOCKED</small><b>${esc(a.name)}</b><span>${esc(a.desc)}</span></div>`;
+    $('toasts').appendChild(t);
+    setTimeout(() => t.classList.add('out'), 4200); setTimeout(() => t.remove(), 4800);
+  }
+  levelUp(lv) {
+    const t = document.createElement('div');
+    t.className = 'toast lvl'; t.innerHTML = `<i>${lv}</i><div><small>LEVEL UP</small><b>LEVEL ${lv}</b><span>New unlocks may be waiting in the Locker &amp; Armory</span></div>`;
+    $('toasts').appendChild(t);
+    setTimeout(() => t.classList.add('out'), 4200); setTimeout(() => t.remove(), 4800);
+  }
+  // awards + XP summary shown with the end-of-match scoreboard
+  endCard(info) {
+    if (!info || (!info.awards && !info.xp)) { this._set('sb-extra', 'html', ''); return; }
+    const aw = (info.awards || []).map((a, i) => `<div class="aw${a.me ? ' me' : ''}${i === 0 ? ' mvp' : ''}" style="animation-delay:${i * 0.12}s"><small>${esc(a.title)}</small><b><i class="dot" style="background:${a.color}"></i>${esc(a.name)}</b><span>${esc(a.text)}</span></div>`).join('');
+    let xp = '';
+    const X = info.xp;
+    if (X) {
+      const pct = X.need ? Math.round(X.into / X.need * 100) : 100;
+      const lines = X.lines.map(([k, v]) => `<span>${esc(k)} <b>+${v}</b></span>`).join('');
+      const unl = [...X.achievements.map(a => `★ ${a.name}`), ...X.unlocks.map(u => `${u.kind === 'gun' ? '🔫' : u.kind === 'skin' ? '🎽' : '🎨'} ${u.kind === 'gun' ? u.name.toUpperCase() : u.name}`)];
+      xp = `<div class="xpbox"><div class="xp-l"><span class="lvl">${X.level}</span><div><b>+${X.xp} XP</b>${X.level > X.fromLevel ? `<em>LEVEL UP!</em>` : ''}<i class="pc-bar"><i style="width:${pct}%"></i></i><small>${X.into} / ${X.need} to level ${X.level + 1}</small></div></div><div class="xp-lines">${lines}</div>${unl.length ? `<div class="xp-unl"><small>UNLOCKED</small>${unl.map(u => `<span>${esc(u)}</span>`).join('')}</div>` : ''}</div>`;
+    }
+    this._set('sb-extra', 'html', (aw ? `<div class="awards">${aw}</div>` : '') + xp);
+  }
+
   // gun game ladder: current gun, the next one and progress
   setGunGame(info) {
     const el = $('ggbar');

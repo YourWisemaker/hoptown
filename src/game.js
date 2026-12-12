@@ -8,6 +8,10 @@ import { MODES, TEAMS, FLAG, other, resolveRules, applyTeamTheme } from './modes
 import { GunGame } from './gungame.js';
 import { Infection } from './infection.js';
 import { Killcam } from './killcam.js';
+import { profile } from './profile.js';
+import { SKINS, finishById, skinById } from './cosmetics.js';
+import { applyFinish, applySkinArms } from './viewmodel.js';
+import { computeAwards } from './awards.js';
 import { Minimap } from './minimap.js';
 import { makeMoveState, emptyInput, stepMovement, findFreeSpot } from './movement.js';
 import { Avatar } from './avatar.js';
@@ -65,6 +69,7 @@ export class Game {
     this._applyEnv();
     this._initFlags();
     this.vm = new ViewModel(opts.color, renderer);
+    applyFinish(finishById(opts.finish)); applySkinArms(opts.skin && opts.skin !== 'default' ? skinById(opts.skin) : null);
     this.hud = new Hud();
     this.minimap = new Minimap(this);
     this.brk = new Breakables(this, this.map.breakables);
@@ -72,7 +77,7 @@ export class Game {
 
     this.plant = MODES[this.mode].plant && this.map.plant ? new PlantMode(this) : null;
     this.panelOpen = null;
-    this.local = this.addPlayer(this.selfId, { name: opts.name, color: opts.color, isLocal: true, owner: this.selfId });
+    this.local = this.addPlayer(this.selfId, { name: opts.name, color: opts.color, isLocal: true, owner: this.selfId, skin: opts.skin || 'default' });
     if (opts.loadout) this.local.loadout = { primary: PRIMARIES.includes(opts.loadout.primary) ? opts.loadout.primary : 'rifle', secondary: SECONDARIES.includes(opts.loadout.secondary) ? opts.loadout.secondary : 'pistol' };
     if (this.teams && !this.net) this.local.team = 'A';
     this.spawn(this.local);
@@ -246,6 +251,8 @@ export class Game {
     else if (ev === 'return') { this.hud.feedText(`${TEAMS[t].name} flag returned${name ? ' by ' + name : ''}`, TEAMS[t].color); }
     else if (ev === 'capture') {
       const capTeam = other(t);
+      if (pl) pl.mObj = (pl.mObj || 0) + 1;
+      if (pl && pl.isLocal) this.onLocalObjective('capture');
       this.hud.announce(`${TEAMS[capTeam].name} SCORES!`, `${name} captured the flag`);
       sfx.streak();
     }
@@ -400,9 +407,9 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- players
-  addPlayer(id, { name, color, isBot = false, isLocal = false, owner, team = null }) {
+  addPlayer(id, { name, color, isBot = false, isLocal = false, owner, team = null, skin = 'default' }) {
     const p = {
-      id, name, color, isBot, isLocal, owner, team,
+      id, name, color, isBot, isLocal, owner, team, skin,
       ms: (isLocal || (isBot && owner === this.selfId)) ? makeMoveState([0, 0, 0]) : null,
       prevPos: [0, 0, 0], rpos: [0, -50, 0], rvel: [0, 0, 0], rc: false, rg: true, snaps: [],
       yaw: 0, pitch: 0, hp: PLAYER.maxHealth, alive: false, respawnAt: 0, protectUntil: 0,
@@ -489,7 +496,7 @@ export class Game {
       let name = BOT_NAMES.find(x => !used.has(x)) || 'Bot' + n;
       const id = this.selfId + ':b' + Math.random().toString(36).slice(2, 6);
       const color = COLORS[(n + 1) % COLORS.length];
-      const p = this.addPlayer(id, { name, color, isBot: true, owner: this.selfId, team: this.teams ? this._pickTeam() : null });
+      const p = this.addPlayer(id, { name, color, isBot: true, owner: this.selfId, team: this.teams ? this._pickTeam() : null, skin: SKINS[Math.floor(Math.random() * SKINS.length)].id });
       const bot = new Bot(this, p, this.difficulty);
       if (n % 4 === 3) bot.role = 'sniper';
       p.loadout = this._botLoadout(bot);
@@ -605,6 +612,7 @@ export class Game {
         let dmg = W.damage * r.mult;
         if (r.t > W.falloffStart) dmg = Math.max(W.minDamage, W.damage - (W.damage - W.minDamage) * Math.min(1, (r.t - W.falloffStart) / (W.falloffEnd - W.falloffStart)));
         if (r.head) dmg *= W.headMul;
+        if (r.layers.length) { r.target.wbBy = p.id; r.target.wbT = this.time; }
         const h = hits.get(r.target) || { dmg: 0, head: false, point: r.point };
         h.dmg += dmg; h.head = h.head || r.head; hits.set(r.target, h);
       } else if (r.wh && r.wh.box.tag !== 'invisible') {
@@ -783,12 +791,36 @@ export class Game {
     if (v.isLocal && k && !this.plant && this.settings.killcam !== false && this.match.phase === 'play') this.killcam.start(this.killcam.lastKill);
     this.minimap.onDeath(v, msg.p);
     if (this.plant) this.plant.onDeath(v, k, msg.w, msg.p);
+    if (k && k !== v) { if (msg.h) k.mHs = (k.mHs || 0) + 1; if (msg.w === 'knife') k.mKnife = (k.mKnife || 0) + 1; if (msg.w === 'grenade') k.mNade = (k.mNade || 0) + 1; if (this.mode === 'infect' && v.team === 'A' && k.team === 'B') k.mInf = (k.mInf || 0) + 1; }
+    if (this.match.phase === 'play') {
+      if (k && k.isLocal && k !== v) {
+        const kp = this.posOf(k), vp = msg.p || this.posOf(v);
+        this._profileEvents(profile.onKill({ weapon: msg.w, head: !!msg.h, air: !k.ms.onGround, slide: !!k.ms.sliding, wallbang: v.wbBy === k.id && this.time - (v.wbT || -9) < 0.8, dist: Math.hypot(kp[0] - vp[0], kp[1] - vp[1], kp[2] - vp[2]), streak: k.streak, infect: this.mode === 'infect' && v.team === 'A' && k.team === 'B' }));
+      }
+      if (v.isLocal) profile.onDeath();
+    }
     this.ctl('onDeath', v, k, msg);
     if (this.mode === 'tdm' && k && this.isEnemy(k, v) && this.match.phase === 'play') this.teamScore[k.team]++;
     if (this.isHost && this.match.phase === 'play') {
       if (this.mode === 'ffa' && k && this.match.killLimit && k.kills >= this.match.killLimit) this._endRound();
       if (this.mode === 'tdm' && k && this.match.killLimit && this.teamScore[k.team] >= this.match.killLimit) this._endRound();
     }
+  }
+
+  // ---------------------------------------------------------------- progression
+  _profileEvents(achs) {
+    for (const a of achs || []) { this.hud.achievement(a); sfx.streak(); }
+    const lv = profile.level;
+    if (this._lastLevel && lv > this._lastLevel) { this.hud.levelUp(lv); sfx.go(); }
+    this._lastLevel = lv;
+  }
+  onLocalObjective(kind) { if (this.match.phase === 'play') this._profileEvents(profile.onObjective(kind)); }
+  _finishProfileMatch() {
+    const L = this.local, m = this.match;
+    const ranked = this.ranking();
+    const won = m.winner ? m.winner === L.id : !!(m.winnerTeam && L.team === m.winnerTeam);
+    this.endSummary = profile.finishMatch({ won, podium: !this.teams && ranked.indexOf(L) < 3 && ranked.length > 3, ggWin: this.mode === 'gun' && won, survived: this.mode === 'infect' && m.winnerTeam === 'A' && L.team === 'A' });
+    if (this.endSummary) this._profileEvents(this.endSummary.newAtEnd);
   }
 
   // ---------------------------------------------------------------- utility
@@ -970,7 +1002,8 @@ export class Game {
   _onPhase(ph) {
     this.ctl('onPhase', ph);
     if (ph === 'warmup') {
-      for (const p of this.players.values()) { p.kills = 0; p.deaths = 0; p.score = 0; p.streak = 0; p.best = 0; p.caps = 0; }
+      this.endSummary = null; this.endAwards = null;
+      for (const p of this.players.values()) { p.kills = 0; p.deaths = 0; p.score = 0; p.streak = 0; p.best = 0; p.caps = 0; p.mHs = 0; p.mKnife = 0; p.mNade = 0; p.mInf = 0; p.mObj = 0; }
       this.teamScore = { A: 0, B: 0 };
       if (this.plant) this.plant.resetMatch();
       if (this.flags) for (const t of ['A', 'B']) { const f = this.flags[t]; f.state = 'home'; f.carrier = null; f.pos = [...this.map.flags[t]]; f.dropT = 0; }
@@ -986,7 +1019,10 @@ export class Game {
       const goal = L ? `first to ${L} ${this.teams ? M.limitLabel : 'kills'}` : (this.match.roundTime ? 'most points at the buzzer' : 'no limits, endless');
       this.hud.announce('FIGHT!', this.teams ? `${TEAMS[this.local.team || 'A'].name} · ${goal}` : goal.charAt(0).toUpperCase() + goal.slice(1));
     }
+    if (ph === 'play' || (ph === 'warmup' && !profile.session)) { profile.startMatch(this.mode); this._lastLevel = profile.level; }
     if (ph === 'end') {
+      this._finishProfileMatch();
+      this.endAwards = computeAwards(this);
       const lk = this.killcam.lastKill;
       if (lk && this.settings.killcam !== false && this.time - lk.t < 15) this.killcam.start(lk, true);
       if (this.teams) {
@@ -1055,7 +1091,7 @@ export class Game {
   _setupNet() {
     const net = this.net;
     this.roomCode = this.opts.roomCode;
-    const hello = (to) => net.send('hello', { n: this.local.name, c: this.local.color }, to);
+    const hello = (to) => net.send('hello', { n: this.local.name, c: this.local.color, sk: this.local.skin }, to);
     hello();
     net.onJoin((id) => { hello(id); if (this.isHost) { this._announceHost(id); this._sendSync(id); } });
     net.onLeave((id) => {
@@ -1069,8 +1105,9 @@ export class Game {
     net.on('hello', (d, from) => {
       if (this.kicked.has(from)) return;
       let p = this.players.get(from);
-      if (!p) { p = this.addPlayer(from, { name: d.n, color: d.c, owner: from }); this.hud.feedText(`${d.n} joined`, d.c); if (this.isHost && this.teams) this._balanceTeams(); if (this.isHost && this.brk.list.length) net.send('brkall', this.brk.snapshot(), from); }
+      if (!p) { p = this.addPlayer(from, { name: d.n, color: d.c, owner: from, skin: d.sk || 'default' }); this.hud.feedText(`${d.n} joined`, d.c); if (this.isHost && this.teams) this._balanceTeams(); if (this.isHost && this.brk.list.length) net.send('brkall', this.brk.snapshot(), from); }
       else if (p.name !== d.n || p.color !== d.c) { p.name = d.n; p.color = d.c; p.avatar.setName(d.n, d.c); }
+      if (d.sk && p.skin !== d.sk) { p.skin = d.sk; if (p.avatar) { const vis = p.avatar.root.visible; p.avatar.dispose(this.scene); p.avatar = new Avatar(this.displayColor(p), p.name, p.skin); p.avatar.root.visible = vis; this.scene.add(p.avatar.root); } }
       p.lastSeen = now();
     });
     net.on('st', (d, from) => {
@@ -1088,9 +1125,9 @@ export class Game {
     net.on('roster', (d, from) => {
       if (from !== this.hostId) return;
       const ids = new Set();
-      for (const [id, name, color, team] of d.bots) {
+      for (const [id, name, color, team, skin] of d.bots) {
         ids.add(id);
-        if (!this.players.has(id)) this.addPlayer(id, { name, color, isBot: true, owner: from, team: team || null });
+        if (!this.players.has(id)) this.addPlayer(id, { name, color, isBot: true, owner: from, team: team || null, skin: skin || 'default' });
       }
       for (const p of [...this.players.values()]) if (p.isBot && p.owner === from && !ids.has(p.id)) this.removePlayer(p.id);
       for (const [id, s] of Object.entries(d.s || {})) {
@@ -1280,7 +1317,7 @@ export class Game {
     this.lastRosterSend = this.time;
     const s = {};
     for (const p of this.players.values()) s[p.id] = [p.kills, p.deaths, p.score, p.streak, p.best, p.wins, p.afk ? 1 : 0, p.team || 0, p.gg || 0, p.ggK || 0];
-    this.net.send('roster', { bots: this.bots.map(b => [b.p.id, b.p.name, b.p.color, b.p.team || 0]), s });
+    this.net.send('roster', { bots: this.bots.map(b => [b.p.id, b.p.name, b.p.color, b.p.team || 0, b.p.skin]), s });
   }
 
   _stateOf(p) {
@@ -1502,7 +1539,7 @@ export class Game {
       }
       if (this.isHost && this.time - this.lastRosterSend > 2) this._sendRoster();
       if (this.isHost && now() - (this.lastHostSend || 0) > 1) this._announceHost();
-      if (now() - (this.lastHello || 0) > 3) { this.lastHello = now(); this.net.send('hello', { n: this.local.name, c: this.local.color }); }
+      if (now() - (this.lastHello || 0) > 3) { this.lastHello = now(); this.net.send('hello', { n: this.local.name, c: this.local.color, sk: this.local.skin }); }
       if (!this.isHost && now() - this.hostHeard > 6) this._hostLost();      // host silent: take over / pick next
       if (!this._lastPing || this.time - this._lastPing > 2) { this._lastPing = this.time; this.net.send('ping', now()); }
     }
@@ -1716,6 +1753,7 @@ export class Game {
       } else rows = ranked.map(row);
       const wt = this.match.winnerTeam;
       const endTitle = this.teams ? (wt ? `${TEAMS[wt].name} WINS ROUND ${this.match.round}` : 'DRAW') : (w ? `${w.name.toUpperCase()} WINS ROUND ${this.match.round}` : 'ROUND OVER');
+      h.endCard(this.match.phase === 'end' ? { awards: this.endAwards, xp: this.endSummary } : null);
       h.scoreboard(true, rows,
         this.match.phase === 'end' ? endTitle : this.plant ? `ROUND ${this.plant.round} · PLANT & DEFUSE · ${TEAMS.A.name} ${this.plant.score.A} – ${this.plant.score.B} ${TEAMS.B.name}` : `ROUND ${this.match.round} · ${MODES[this.mode].name} · ${this.map.info.name} · ${this.net ? 'ONLINE ' + this.roomCode : 'OFFLINE'}`,
         this.match.phase === 'end' ? `NEXT ROUND IN ${Math.max(0, Math.ceil(this.match.t))}S` : 'HOLD TAB');
