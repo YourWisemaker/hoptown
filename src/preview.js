@@ -27,10 +27,10 @@ export class MenuPreview {
     this.map = buildMap(this.mapId, new World(), scene);
     const e = this.map.env;
     scene.background = new THREE.Color(e.mid);
-    scene.fog = new THREE.Fog(e.fog, 60, 170);
-    scene.add(new THREE.HemisphereLight(e.hemiSky, e.hemiGround, 1.25));
+    scene.fog = new THREE.Fog(e.fog, (e.fogNear || 45) + 15, (e.fogFar || 140) + 30);
+    scene.add(new THREE.HemisphereLight(e.hemiSky, e.hemiGround, e.hemiI || 1.25));
     const sun = new THREE.DirectionalLight(e.sun, e.sunI);
-    sun.position.set(28, 44, 22); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+    sun.position.set(...(e.sunOff || [28, 44, 22])); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
     Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 160 });
     sun.shadow.bias = -0.0006;
     scene.add(sun);

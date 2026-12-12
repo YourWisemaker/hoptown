@@ -90,7 +90,8 @@ export class World {
   }
 
   // Ray vs boxes. Returns {t, box, normal} or null. dir must be normalised.
-  raycast(ox, oy, oz, dx, dy, dz, maxDist = 200) {
+  // all = also hit see-through blockers (noRay: chain-link fences) — used for walkability, not bullets/sight
+  raycast(ox, oy, oz, dx, dy, dz, maxDist = 200, all = false) {
     // Walk the grid cells along the ray (2D DDA in XZ), testing boxes in each.
     let best = null, bestT = maxDist;
     const c = this.cell;
@@ -108,7 +109,7 @@ export class World {
         for (const b of arr) {
           if (this._marks[b.id] === stamp) continue;
           this._marks[b.id] = stamp;
-          if (b.off) continue;
+          if (b.off || (b.noRay && !all)) continue;
           const r = rayBox(ox, oy, oz, dx, dy, dz, b.min, b.max);
           if (r && r.t < bestT) { bestT = r.t; best = { t: r.t, box: b, normal: r.normal }; }
         }
@@ -121,11 +122,11 @@ export class World {
     return best;
   }
 
-  lineOfSight(a, b) {
+  lineOfSight(a, b, all = false) {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
     const len = Math.hypot(dx, dy, dz);
     if (len < 1e-6) return true;
-    const h = this.raycast(a[0], a[1], a[2], dx / len, dy / len, dz / len, len);
+    const h = this.raycast(a[0], a[1], a[2], dx / len, dy / len, dz / len, len, all);
     return !h;
   }
 }

@@ -8,7 +8,7 @@ import { ACTIONS, RISKY, loadBinds, buildMap, keyName } from './keybinds.js';
 import { setPanelKey } from './panels.js';
 import { DIFFICULTIES } from './bots.js';
 import { MenuPreview } from './preview.js';
-import { MAP_LIST, PLANT_MAPS } from './maps/index.js';
+import { MAP_LIST, MAPS, mapAllowed, defaultMapFor } from './maps/index.js';
 import { MODES, RULE_OPTIONS, defaultRules, resolveRules, fmtTime, fmtLimit, timeOptions } from './modes.js';
 import { stepMovement, makeMoveState, emptyInput } from './movement.js';
 import { profile } from './profile.js';
@@ -81,8 +81,11 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
 // ---- map + mode selection
 let selMap = store.get('map', 'maple'); if (!MAP_LIST.find(m => m.id === selMap)) selMap = 'maple';
 let selMode = store.get('mode', 'ffa'); if (!MODES[selMode]) selMode = 'ffa';
-const mapOk = (map, mode) => mode !== 'plant' || PLANT_MAPS.includes(map);
-if (!mapOk(selMap, selMode)) selMap = PLANT_MAPS[0];
+const mapOk = (map, mode) => mapAllowed(map, mode);
+// a map built for specific modes pulls the mode along when picked; otherwise fall back to FFA
+const modeForMap = (map) => (MAPS[map].info.modes || ['ffa'])[0];
+const naReason = (map, mode) => MAPS[map].info.modes ? `${MAPS[map].info.name} is built for ${MAPS[map].info.modes.map(m => MODES[m].name).join(' / ')}` : mode === 'infect' ? 'Infection plays on Hollow Pines' : 'Plant & defuse runs on Saltworks and Sunstone';
+if (!mapOk(selMap, selMode)) selMap = defaultMapFor(selMode, selMap);
 $('map-sel').innerHTML = MAP_LIST.map((m, i) => `<button type="button" class="mapbtn" data-map="${m.id}"><small>MAP 0${i + 1} · ${m.size}</small><b>${m.name}</b></button>`).join('');
 $('pause-map-seg').classList.add('seg2');
 $('pause-map-seg').innerHTML = MAP_LIST.map(m => `<button type="button" data-map="${m.id}">${m.name}</button>`).join('');
@@ -98,6 +101,7 @@ const RULE_ROWS = [
 ];
 function paintRules(el, mode, rules) {
   const def = defaultRules(mode);
+  if (mode === 'infect') { el.style.gridTemplateColumns = ''; el.innerHTML = '<p class="mono hint" style="margin:0">Infection runs a fixed 5-round match: 2 survival rounds, 2 generator rounds, then the helicopter extraction. 30% of the lobby starts each round infected.</p>'; return; }
   el.style.gridTemplateColumns = mode === 'plant' ? 'repeat(2, 1fr)' : '';
   el.innerHTML = RULE_ROWS.filter(r => !(r.skip && r.skip(mode))).map(r => {
     const list = r.list(mode), i = list.indexOf(rules[r.k]);
@@ -119,7 +123,7 @@ $('pause-rules').addEventListener('click', (e) => {
   stepRule(pRules, pMode, b.dataset.k, +b.dataset.d); paintSel();
 });
 function paintSel() {
-  document.querySelectorAll('#map-sel .mapbtn').forEach(b => { b.classList.toggle('on', b.dataset.map === selMap); b.classList.toggle('na', !mapOk(b.dataset.map, selMode)); b.title = mapOk(b.dataset.map, selMode) ? '' : 'Plant & defuse runs on Saltworks and Sunstone'; });
+  document.querySelectorAll('#map-sel .mapbtn').forEach(b => { b.classList.toggle('on', b.dataset.map === selMap); b.classList.toggle('na', !mapOk(b.dataset.map, selMode)); b.title = mapOk(b.dataset.map, selMode) ? '' : naReason(b.dataset.map, selMode); });
   document.querySelectorAll('#pause-map-seg button').forEach(b => { b.classList.toggle('na', !mapOk(b.dataset.map, pMode)); });
   document.querySelectorAll('#mode-seg button').forEach(b => b.classList.toggle('on', b.dataset.m === selMode));
   const mi = MAP_LIST.findIndex(m => m.id === selMap);
@@ -134,7 +138,7 @@ function paintSel() {
 function rulesSummary(mode, r) {
   return mode === 'plant'
     ? `FIRST TO ${r.limit} ROUNDS · ${fmtTime(r.time)} A ROUND`
-    : mode === 'infect' ? `${fmtTime(r.time)} A ROUND · ${fmtLimit(mode, r.limit)} · RESPAWN ${r.respawn}s`
+    : mode === 'infect' ? '5 ROUNDS · SURVIVAL, GENERATOR, EXTRACTION · 30% START INFECTED'
     : `${fmtTime(r.time)} · ${fmtLimit(mode, r.limit)} · RESPAWN ${r.respawn}s`;
 }
 // small gear buttons open the rules popovers
@@ -148,10 +152,10 @@ function wirePop(btnId, popId) {
 }
 wirePop('rules-btn', 'rules-pop');
 wirePop('pause-rules-btn', 'pause-rules-pop');
-$('map-sel').addEventListener('click', (e) => { const b = e.target.closest('.mapbtn'); if (!b) return; if (!mapOk(b.dataset.map, selMode)) { selMode = 'ffa'; store.set('mode', selMode); } selMap = b.dataset.map; store.set('map', selMap); paintSel(); preview.setMap(selMap); });
-$('mode-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; selMode = b.dataset.m; store.set('mode', selMode); if (!mapOk(selMap, selMode)) { selMap = PLANT_MAPS[0]; store.set('map', selMap); preview.setMap(selMap); } paintSel(); });
-$('pause-map-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pMap = b.dataset.map; if (!mapOk(pMap, pMode)) { pMode = 'ffa'; pRules = rulesFor(pMode); } paintSel(); });
-$('pause-mode-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (pMode !== b.dataset.m) { pMode = b.dataset.m; pRules = rulesFor(pMode); } if (!mapOk(pMap, pMode)) pMap = PLANT_MAPS[0]; paintSel(); });
+$('map-sel').addEventListener('click', (e) => { const b = e.target.closest('.mapbtn'); if (!b) return; if (!mapOk(b.dataset.map, selMode)) { selMode = modeForMap(b.dataset.map); store.set('mode', selMode); } selMap = b.dataset.map; store.set('map', selMap); paintSel(); preview.setMap(selMap); });
+$('mode-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; selMode = b.dataset.m; store.set('mode', selMode); if (!mapOk(selMap, selMode)) { selMap = defaultMapFor(selMode, selMap); store.set('map', selMap); preview.setMap(selMap); } paintSel(); });
+$('pause-map-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pMap = b.dataset.map; if (!mapOk(pMap, pMode)) { pMode = modeForMap(pMap); pRules = rulesFor(pMode); } paintSel(); });
+$('pause-mode-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (pMode !== b.dataset.m) { pMode = b.dataset.m; pRules = rulesFor(pMode); } if (!mapOk(pMap, pMode)) pMap = defaultMapFor(pMode, pMap); paintSel(); });
 $('apply-match').onclick = () => {
   if (!game || !game.isHost) return;
   game.applyMatchSettings(pMap, pMode, true, { ...pRules });

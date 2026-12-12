@@ -14,6 +14,10 @@ function mat(kind) {
     panel: new THREE.MeshStandardMaterial({ color: '#b9bec4', metalness: 0.2, roughness: 0.7 }),
     glass: new THREE.MeshStandardMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.1, depthWrite: false }),
     switch: new THREE.MeshStandardMaterial({ color: '#2b2f36', roughness: 0.5 }),
+    board: new THREE.MeshStandardMaterial({ color: '#8a6440', roughness: 0.9 }),
+    boardDark: new THREE.MeshStandardMaterial({ color: '#5e4229', roughness: 0.95 }),
+    barrel: new THREE.MeshStandardMaterial({ color: '#c8352a', roughness: 0.55, metalness: 0.25 }),
+    barrelBand: new THREE.MeshStandardMaterial({ color: '#ffd60a', roughness: 0.6 }),
     lightOn: new THREE.MeshBasicMaterial({ color: '#2bd66a' }),
     lightOff: new THREE.MeshBasicMaterial({ color: '#ff3b30' }),
   }[kind];
@@ -29,7 +33,21 @@ export class Breakables {
       const b = { ...d, hp: d.hp, maxHp: d.hp, state: d.kind === 'door' ? 'open' : 'intact', anim: 0, meshes: [], cooldown: 0, brokenAt: 0 };
       const size = [d.max[0] - d.min[0], d.max[1] - d.min[1], d.max[2] - d.min[2]];
       const centre = [(d.min[0] + d.max[0]) / 2, (d.min[1] + d.max[1]) / 2, (d.min[2] + d.max[2]) / 2];
-      const m = new THREE.Mesh(new THREE.BoxGeometry(...size), mat(d.kind === 'door' ? 'door' : d.kind));
+      let m;
+      if (d.kind === 'barrel') {   // explosive drum: red cylinder with a hazard band
+        m = new THREE.Mesh(new THREE.CylinderGeometry(size[0] / 2, size[0] / 2, size[1], 12), mat('barrel'));
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(size[0] / 2 + 0.01, size[0] / 2 + 0.01, 0.16, 12), mat('barrelBand')); band.position.y = size[1] * 0.18; m.add(band);
+      } else if (d.kind === 'board') {   // a backing of dark planks with three lighter ones nailed across
+        m = new THREE.Mesh(new THREE.BoxGeometry(...size), mat('boardDark'));
+        const thinX = size[0] < size[2], span = thinX ? size[2] : size[0];
+        for (let i = 0; i < 3; i++) {
+          const pl = new THREE.Mesh(new THREE.BoxGeometry(thinX ? 0.05 : span * 1.08, 0.22, thinX ? span * 1.08 : 0.05), mat('board'));
+          pl.position.set(thinX ? size[0] / 2 + 0.02 : 0, (i - 1) * size[1] * 0.3, thinX ? 0 : size[2] / 2 + 0.02);
+          pl.rotation[thinX ? 'x' : 'z'] = (i - 1) * 0.12 + 0.05;
+          m.add(pl);
+          const pl2 = pl.clone(); pl2.position[thinX ? 'x' : 'z'] *= -1; m.add(pl2);
+        }
+      } else m = new THREE.Mesh(new THREE.BoxGeometry(...size), mat(d.kind === 'door' ? 'door' : d.kind));
       m.position.set(...centre); m.castShadow = d.kind !== 'glass'; m.receiveShadow = true;
       this.group.add(m); b.mesh = m; b.home = centre; b.size = size;
       if (d.kind === 'door') {   // hazard stripes on both faces
@@ -125,48 +143,54 @@ export class Breakables {
   }
 
   // shooter side: a bullet / blast hit this piece
-  hit(box, dmg) {
+  hit(box, dmg, by = null) {
     const b = box && box.brk; if (!b || !this.isSolid(b)) return;
-    if (this.g.isHost) this.hostDamage(b.id, dmg);
-    else if (this.g.net) { this._pend = this._pend || {}; this._pend[b.id] = (this._pend[b.id] || 0) + dmg; }
+    if (this.g.isHost) this.hostDamage(b.id, dmg, by);
+    else if (this.g.net) { this._pend = this._pend || {}; this._pend[b.id] = (this._pend[b.id] || 0) + dmg; this._pendBy = by; }
     if (b.kind === 'glass') this.g.effects.burst(b.home, 10, '#dff4ff', 3, 0.6, null, 9, 0.05);
   }
-  hostDamage(id, dmg) {
+  hostDamage(id, dmg, by = null) {
     const b = this.byId.get(id);
     if (!b || !this.isSolid(b)) return;
     b.hp -= dmg;
+    if (by) b.by = by;
     if (b.hp <= 0) { b.hp = 0; b.state = 'broken'; b.brokenAt = this.g.time; this._apply(b); this._fx(b, true); }
     this._send(b);
   }
-  blast(pos, radius, dmg) {   // grenades / the charge (host only)
+  blast(pos, radius, dmg, by = null) {   // grenades / the charge / barrels (host only)
     if (!this.g.isHost) return;
     for (const b of this.list) {
       if (!this.isSolid(b)) continue;
       const q = [Math.max(b.min[0], Math.min(pos[0], b.max[0])), Math.max(b.min[1], Math.min(pos[1], b.max[1])), Math.max(b.min[2], Math.min(pos[2], b.max[2]))];
       const d = Math.hypot(q[0] - pos[0], q[1] - pos[1], q[2] - pos[2]);
-      if (d < radius) this.hostDamage(b.id, Math.round(dmg * (1 - d / radius) + 20));
+      if (d < radius) this.hostDamage(b.id, Math.round(dmg * (1 - d / radius) + 20), by);
     }
   }
 
   resetAll() {   // new round / new match
-    for (const b of this.list) { b.state = b.kind === 'door' ? 'open' : 'intact'; b.hp = b.maxHp; this._apply(b, true); }
+    this.booms = [];
+    for (const b of this.list) { b.state = b.kind === 'door' ? 'open' : 'intact'; b.hp = b.maxHp; b.by = null; this._apply(b, true); }
     if (this.g.isHost && this.g.net) this.g.net.send('brkall', this.snapshot());
   }
   snapshot() { return this.list.map(b => [b.id, b.state, Math.round(b.hp)]); }
 
-  _send(b) { if (this.g.net) this.g.net.send('brk', { id: b.id, s: b.state, hp: Math.round(b.hp) }); }
+  _send(b) { if (this.g.net) this.g.net.send('brk', { id: b.id, s: b.state, hp: Math.round(b.hp), by: b.by || undefined }); }
   onNet(d) {
     const b = this.byId.get(d.id); if (!b) return;
     const was = b.state;
-    b.state = d.s; b.hp = d.hp; this._apply(b);
+    b.state = d.s; b.hp = d.hp; if (d.by) b.by = d.by; this._apply(b);
     if (was !== b.state) this._fx(b, b.state === 'broken');
   }
   onAll(arr) { for (const [id, s, hp] of arr) { const b = this.byId.get(id); if (b) { b.state = s; b.hp = hp; this._apply(b, true); } } }
 
   _fx(b, broke = false) {
     const g = this.g, c = b.home;
+    if (broke && b.kind === 'barrel') {   // goes up a moment later (chains run through the queue)
+      (this.booms || (this.booms = [])).push({ pos: [b.home[0], b.home[1] + 0.2, b.home[2]], by: b.by || null, t: g.time + 0.12 });
+      return;
+    }
     if (broke) {
-      const col = b.kind === 'glass' ? '#dff4ff' : b.kind === 'door' ? '#5d6873' : '#b9bec4';
+      const col = b.kind === 'glass' ? '#dff4ff' : b.kind === 'door' ? '#5d6873' : b.kind === 'board' ? '#8a6440' : '#b9bec4';
       g.effects.burst(c, b.kind === 'glass' ? 30 : 40, col, 5, 0.9, null, 9, b.kind === 'glass' ? 0.06 : 0.1);
       g.effects.smoke(c, [0, 0.6, 0], '#bbbbbb', 1.4, 0.9, 2.5, 0.5);
       if (b.kind !== 'glass') g.effects.sparks(c, 16, null);
@@ -177,8 +201,13 @@ export class Breakables {
   update(dt) {
     const g = this.g;
     if (this._pend && g.time - (this._pendT || 0) > 0.1) {     // batch damage reports
-      for (const [id, d] of Object.entries(this._pend)) g.net.send('brkhit', { id, d: Math.round(d) }, g.hostId);
+      for (const [id, d] of Object.entries(this._pend)) g.net.send('brkhit', { id, d: Math.round(d), by: this._pendBy || undefined }, g.hostId);
       this._pend = null; this._pendT = g.time;
+    }
+    if (this.booms && this.booms.length) {
+      const due = this.booms.filter(x => g.time >= x.t);
+      this.booms = this.booms.filter(x => g.time < x.t);
+      for (const x of due) g.explode(x.pos, x.by, 'barrel');
     }
     // outside plant mode, broken panels / glass / doors come back after a while
     if (g.isHost && !g.plant) for (const b of this.list) if (b.state === 'broken' && g.time - b.brokenAt > 45) { b.state = b.kind === 'door' ? 'open' : 'intact'; b.hp = b.maxHp; this._apply(b, true); this._send(b); }

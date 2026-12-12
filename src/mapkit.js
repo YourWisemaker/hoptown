@@ -13,6 +13,7 @@ const RANK = {
   slab: 0, shellconc: 2, corrugated: 3, roofsheet: 2, truss: 4, skylight: 5, plywood: 3, drywall: 3, sandbag: 3, pallet: 3,
   contA: 3, contB: 3, hazard: 6, saltcrust: 1, mudflat: 1, whitewash: 4, tarwood: 4, rust: 4, bdoor: 5, bpanel: 5, bglass: 7, buoy: 6, net: 6, paintA: 6, paintB: 6, targetRed: 6, barrel: 3,
   shutterA: 6, shutterB: 6, sandbox: 2, soil: 2, veg: 4, cream: 4, steel: 5, farGrass: 0, farHouse: 4, farRoof: 5, cloth: 6, rope: 6, stripeA: 6, stripeB: 6,
+  stone: 4, darkwood: 3, tomb: 4, gravel: 1, dirt: 1, chain: 7, duskGrass: 0, moss: 5, rustred: 4, tankWhite: 4, lampWarm: 6, paintWhite: 6,
 };
 
 const MAT_DEFS = {
@@ -39,6 +40,11 @@ const MAT_DEFS = {
   saltcrust: { tex: 'concrete', uv: 4, color: '#efece4' }, mudflat: { dtex: 'sand', uv: 4, color: '#a39c88' }, whitewash: { dtex: 'plaster', uv: 3, color: '#fbf8f2' },
   tarwood: { tex: 'wood', uv: 2.5, color: '#7d7872' }, rust: { tex: 'metal', uv: 2, color: '#b06a44' }, buoy: { color: '#ff6a2b' }, net: { color: '#4a6b5d' },
   bdoor: { color: '#5d6873' }, bpanel: { color: '#b9bec4' }, bglass: { color: '#dff4ff' },
+  // hollow pines
+  stone: { tex: 'concrete', uv: 1.6, color: '#8f8b83' }, darkwood: { tex: 'wood', uv: 2, color: '#6e5038' }, tomb: { tex: 'concrete', uv: 1, color: '#a8a49a' },
+  gravel: { tex: 'concrete', uv: 3, color: '#8d877b' }, dirt: { tex: 'grass', uv: 4, color: '#8a6a48' }, chain: { color: '#aab3bb', opacity: 0.38 },
+  duskGrass: { tex: 'grass', uv: 4, color: '#9fae8a' }, moss: { color: '#4f6b3c' }, rustred: { tex: 'metal', uv: 2, color: '#a4482f' }, tankWhite: { color: '#d9dcd6' },
+  lampWarm: { color: '#ffd9a0', emissive: '#ffb45a' }, paintWhite: { color: '#f1efe8' },
   // desert
   sand: { dtex: 'sand', uv: 5 }, sandstone: { dtex: 'sandstone', uv: 3 }, sandstoneDark: { dtex: 'sandstoneDark', uv: 3 },
   plaster: { dtex: 'plaster', uv: 3 }, ochre: { dtex: 'ochre', uv: 3 }, terracotta: { dtex: 'terracotta', uv: 3 },
@@ -383,6 +389,7 @@ export function createKit(world) {
       if (name === 'glass') { mat.transparent = true; mat.opacity = 0.75; }
       if (name === 'water') { mat.roughness = 0.15; }
       if (name === 'afkglass') { mat.transparent = true; mat.opacity = 0.16; mat.roughness = 0.1; mat.depthWrite = false; }
+      if (def.opacity) { mat.transparent = true; mat.opacity = def.opacity; mat.depthWrite = false; mat.side = THREE.DoubleSide; }
       const rank = RANK[name] ?? 3;
       if (rank > 0) { mat.polygonOffset = true; mat.polygonOffsetFactor = -0.5 * rank; mat.polygonOffsetUnits = -2 * rank; }
       const mesh = new THREE.Mesh(bk.toGeometry(), mat);
@@ -469,7 +476,7 @@ export function buildNav(world, { half, centre = {}, links = [], oneWay = [], ma
     for (const h of [0.3, 0.9, 1.5]) {
       for (const off of [-0.35, 0.35]) {
         const nx = -(b[2] - a[2]) / d * off, nz = (b[0] - a[0]) / d * off;
-        if (!world.lineOfSight([a[0] + nx, a[1] + h, a[2] + nz], [b[0] + nx, b[1] + h, b[2] + nz])) { ok = false; break; }
+        if (!world.lineOfSight([a[0] + nx, a[1] + h, a[2] + nz], [b[0] + nx, b[1] + h, b[2] + nz], true)) { ok = false; break; }
       }
       if (!ok) break;
     }

@@ -215,6 +215,38 @@ export class Hud {
       : `<span class="off"></span><b>OFFLINE</b> ${bots} BOT${bots === 1 ? '' : 'S'} · ${String(difficulty).toUpperCase()}`);
   }
 
+  // objective side card (Infection rounds): round pips, goal, progress, a footer line
+  objective(o) {
+    const el = $('objcard');
+    if (!o) { if (el.style.display !== 'none') el.style.display = 'none'; this._obj = null; return; }
+    if (el.style.display !== 'block') el.style.display = 'block';
+    const html = `<div class="oc-top"><b>ROUND ${o.round}/${o.rounds}</b><span>${esc(o.kind)}</span></div>
+      <div class="oc-pips">${o.pips.map(p => `<i class="${p}"></i>`).join('')}</div>
+      <div class="oc-main"><i class="oc-ic">${o.icon || '◆'}</i><div><b>${esc(o.title)}</b><small>${esc(o.sub || '')}</small></div></div>
+      ${o.prog != null ? `<div class="oc-prog${o.warn ? ' warn' : ''}"><i style="width:${Math.round(Math.max(0, Math.min(1, o.prog)) * 100)}%"></i></div>` : ''}
+      ${o.foot ? `<div class="oc-foot">${o.foot}</div>` : ''}`;
+    if (html !== this._obj) { el.innerHTML = html; this._obj = html; }
+    this._cls(el, 'inf', !!o.infected);
+  }
+  // screen-space markers: [{ x, y, off, label, dist, color }] (x/y in px, off = clamped to the edge)
+  waypoints(list) {
+    const el = $('waypoints');
+    const key = list.map(w => `${w.label}|${w.color}|${w.icon || ''}`).join(';');
+    if (key !== this._wpKey) {
+      el.innerHTML = list.map(w => `<div class="wp"><i style="--c:${w.color}">${w.icon || ''}</i><b></b><small></small></div>`).join('');
+      this._wpKey = key;
+    }
+    const kids = el.children;
+    list.forEach((w, i) => {
+      const k = kids[i]; if (!k) return;
+      k.style.transform = `translate(${Math.round(w.x)}px, ${Math.round(w.y)}px)`;
+      k.classList.toggle('off', !!w.off);
+      const b = k.children[1], sm = k.children[2];
+      if (b.textContent !== w.label) b.textContent = w.label;
+      const d = `${Math.round(w.dist)}m`; if (sm.textContent !== d) sm.textContent = d;
+    });
+  }
+
   // big top-centre match clock (every mode except Plant & Defuse, which has its own bar)
   setClock(c) {
     const el = $('topclock');

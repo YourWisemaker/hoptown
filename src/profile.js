@@ -7,10 +7,10 @@ import { WEAPONS } from './config.js';
 import { ATT_BY_ID, attachmentsFor } from './attachments.js';
 
 const KEY = 'hoptown.profile';
-export const XP = { kill: 100, head: 25, knife: 50, streak: 25, objective: 150, capture: 250, infect: 100, survive: 300, match: 250, win: 500, podium: 150 };
+export const XP = { kill: 100, head: 25, knife: 50, streak: 25, objective: 150, capture: 250, infect: 100, survive: 300, match: 250, win: 500, podium: 150, roundWin: 200, extract: 400, part: 100, power: 200 };
 
 const STAT_KEYS = ['kills', 'deaths', 'headshots', 'knifeKills', 'nadeKills', 'airKills', 'slideKills', 'wallbangKills', 'longKills', 'marksmanKills',
-  'bestStreak', 'matches', 'wins', 'ggWins', 'infections', 'survived', 'plants', 'defuses', 'captures', 'playTime'];
+  'bestStreak', 'matches', 'wins', 'ggWins', 'infections', 'survived', 'plants', 'defuses', 'captures', 'playTime', 'roundWins', 'extractions', 'parts'];
 
 function fresh() {
   return {
@@ -76,6 +76,7 @@ class Profile {
     this.session = { mode, xp: 0, lines: {}, startLevel: this.level, startUnlocks: new Set(this.unlockList().map(u => u.id)), startAch: new Set(Object.keys(this.d.ach)), t0: performance.now(), kills: 0 };
   }
   _xp(amount, reason) {
+    amount = Math.round(amount);
     if (!this.session || amount <= 0) return;
     this.session.xp += amount; this.d.xp += amount;
     this.session.lines[reason] = (this.session.lines[reason] || 0) + amount;
@@ -105,11 +106,13 @@ class Profile {
       for (const a of attachmentsFor(e.weapon)) if (a.kills === n) attGot.push({ name: a.name, desc: `New attachment for the ${WEAPONS[e.weapon].name} · equip it in the Armory`, label: 'ATTACHMENT UNLOCKED', icon: '⚙' });
     }
     if (e.streak > this.d.stats.bestStreak) this.d.stats.bestStreak = e.streak;
-    this._xp(XP.kill, 'Kills');
-    if (e.head) this._xp(XP.head, 'Headshots');
-    if (e.weapon === 'knife') this._xp(XP.knife, 'Knife kills');
-    if (e.streak >= 3) this._xp(XP.streak, 'Streaks');
-    if (e.infect) { this._bump('infections'); this._xp(XP.infect, 'Infections'); }
+    // Infection: a survivor who got turned still earns XP for kills / infections, at half rate
+    const k = e.turned ? 0.5 : 1;
+    this._xp(XP.kill * k, e.turned ? 'Kills (turned)' : 'Kills');
+    if (e.head) this._xp(XP.head * k, 'Headshots');
+    if (e.weapon === 'knife') this._xp(XP.knife * k, e.turned ? 'Knife kills (turned)' : 'Knife kills');
+    if (e.streak >= 3) this._xp(XP.streak * k, 'Streaks');
+    if (e.infect) { this._bump('infections'); this._xp(XP.infect * k, e.turned ? 'Infections (turned)' : 'Infections'); }
     const got = this._checkAch(); this.save(); return [...got, ...attGot];
   }
   onDeath() { if (this.session) { this._bump('deaths'); this.save(); } }
@@ -118,6 +121,11 @@ class Profile {
     if (kind === 'plant') { this._bump('plants'); this._xp(XP.objective, 'Objectives'); }
     if (kind === 'defuse') { this._bump('defuses'); this._xp(XP.objective, 'Objectives'); }
     if (kind === 'capture') { this._bump('captures'); this._xp(XP.capture, 'Objectives'); }
+    if (kind === 'part') { this._bump('parts'); this._xp(XP.part, 'Objectives'); }
+    if (kind === 'power') this._xp(XP.power, 'Objectives');
+    if (kind === 'roundWin') { this._bump('roundWins'); this._xp(XP.roundWin, 'Rounds won'); }
+    if (kind === 'extract') { this._bump('roundWins'); this._bump('extractions'); this._xp(XP.extract, 'Extracted'); }
+    if (kind === 'survived') { this._bump('survived'); }
     const got = this._checkAch(); this.save(); return got;
   }
 

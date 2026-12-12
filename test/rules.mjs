@@ -154,41 +154,34 @@ await run('gun', 3, async () => {
   return { checks: c, info: { ladder: lad.length } };
 });
 
-// ---------------------------------------------------------------- Infection (Call of Duty style)
+// ---------------------------------------------------------------- Infection (5 rounds on Hollow Pines; full objective run in test/infect.mjs)
 await run('infect', 4, async () => {
-  const { g, L, wait, until, bots } = T; const c = {};
-  const all = () => [...g.players.values()];
-  const Z = () => all().filter(p => p.team === 'B');
-  c.onePatientZero = Z().length === 1 && Z()[0].alpha === true;
-  const pz = Z()[0];
-  await wait(0.3);
-  c.alphaHp = pz.maxHp === 200 && pz.weapon === 'knife';
+  const { g, L, wait, until } = T; const c = {};
+  const I = g.modeCtl, all = () => [...g.players.values()], Z = () => all().filter(p => p.team === 'B');
+  c.map = g.mapId === 'hollowpines';
+  await until(() => I.st.ph === 'live', 30); await wait(0.3);
+  c.split30 = Z().length === 2 && all().length === 5;            // round(5 * .3) = 2 (halves up)
+  c.zombieHp = Z().every(p => p.maxHp === 120 && p.weapon === 'knife');
   c.clockShown = document.getElementById('topclock').style.display === 'flex' && /SURVIVE|INFECT/.test(document.getElementById('tc-label').textContent);
-  // a survivor killed by the infected turns, and comes back as infected
-  const s1 = all().find(p => p.team === 'A' && p !== L && p.isBot);
-  g.kill(s1, pz.id, 'knife'); await wait(0.1);
+  // a survivor killed by the infected turns and comes back infected
+  const s1 = all().find(p => p.team === 'A' && p !== L && p.isBot), z0 = Z()[0];
+  g.kill(s1, z0.id, 'knife'); await wait(0.1);
   c.turned = s1.team === 'B';
   await until(() => s1.alive, 10);
-  c.turnedRespawns = s1.alive && s1.weapon === 'knife' && s1.maxHp === 130;
-  // a killed infected player respawns (Call of Duty style)
-  g.kill(s1, L.id, 'rifle'); await wait(0.1);
-  c.zombieDown = !s1.alive && s1.team === 'B';
-  await until(() => s1.alive, 10);
-  c.zombieRespawns = s1.alive && s1.team === 'B';
-  g.kill(pz, L.id, 'rifle'); await wait(0.3);
-  c.roundGoesOn = g.match.phase === 'play';
-  // survivors alive at the buzzer win
-  g.match.t = 0.2; await until(() => g.match.phase === 'end', 5);
-  c.timeoutSurvivorsWin = g.match.winnerTeam === 'A';
-  // next round: everyone human again, one new patient zero
-  await until(() => g.match.phase === 'warmup', 40);
-  c.warmupAllHuman = all().every(p => p.team === 'A');
-  await until(() => g.match.phase === 'play', 40); await wait(0.3);
-  c.round2Zero = Z().length === 1;
-  // infected turn everyone -> infected win
+  c.turnedRespawns = s1.alive && s1.weapon === 'knife';
+  // infected respawn (Call of Duty style)
+  g.kill(s1, L.id, 'rifle'); await wait(0.1); c.zombieDown = !s1.alive;
+  await until(() => s1.alive, 10); c.zombieRespawns = s1.alive && s1.team === 'B';
+  // survivors alive at the buzzer win the round, the match carries on
+  I.st.t = 0.2; await until(() => I.st.ph === 'post', 5);
+  c.timeoutSurvivorsWin = I.st.last.w === 'A' && g.match.phase === 'play';
+  await until(() => I.st.r === 1 && I.st.ph === 'live', 30);
+  c.round2Hp = Z().every(p => p.maxHp === 130);
+  // infected turn everyone -> infected win the round
   const z = Z()[0];
-  for (const s of all().filter(p => p.team === 'A')) { await until(() => s.alive, 10); if (g.match.phase !== 'play') break; g.kill(s, z.id, 'knife'); await wait(0.1); }
-  c.allTurnedInfectedWin = g.match.phase === 'end' && g.match.winnerTeam === 'B';
+  for (const s of all().filter(p => p.team === 'A')) { await until(() => s.alive, 10); if (I.st.ph !== 'live') break; g.kill(s, z.id, 'knife'); await wait(0.1); }
+  await until(() => I.st.ph === 'post', 5);
+  c.allTurnedInfectedWin = I.st.last.w === 'B';
   return { checks: c };
 });
 

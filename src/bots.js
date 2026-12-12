@@ -224,7 +224,7 @@ export class Bot {
     }
     if (wp) { moveYaw = Math.atan2(-(wp[0] - ms.pos[0]), -(wp[2] - ms.pos[2])); fwd = 1; }
 
-    const frozen = !!(g.plant && g.plant.frozen);
+    const frozen = g.frozenFor(p);
     if (frozen) { wp = null; fwd = 0; }
     let desiredYaw = wp ? moveYaw : p.yaw, desiredPitch = 0;
     if (this.alertYaw !== undefined && !this.target) { desiredYaw = this.alertYaw; if (Math.abs(angDiff(p.yaw, this.alertYaw)) < 0.1) this.alertYaw = undefined; }
