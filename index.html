@@ -85,7 +85,7 @@
         <div class="field"><label class="mono" for="fov">FIELD OF VIEW <b id="fov-val"></b></label><input id="fov" type="range" min="60" max="100" step="1"></div>
         <div class="field"><label class="mono" for="volume">VOLUME <b id="volume-val"></b></label><input id="volume" type="range" min="0" max="1" step="0.05"></div>
         <div class="field"><span class="mono lbl">GRAPHICS QUALITY</span><div class="seg seg3" id="quality-seg"><button type="button" data-q="low">LOW</button><button type="button" data-q="medium">MEDIUM</button><button type="button" data-q="high">HIGH</button></div></div>
-        <div class="checks"><label class="chk"><input id="invert" type="checkbox"><span>INVERT Y</span></label><label class="chk"><input id="showfps" type="checkbox"><span>SHOW FPS</span></label><label class="chk" title="Goes fullscreen and keeps keys like Ctrl+W inside the game (Chrome / Edge)"><input id="kblock" type="checkbox"><span>FULLSCREEN · LOCK BROWSER SHORTCUTS</span></label></div>
+        <div class="checks"><label class="chk"><input id="invert" type="checkbox"><span>INVERT Y</span></label><label class="chk"><input id="showfps" type="checkbox"><span>SHOW FPS</span></label><label class="chk"><input id="killcam-on" type="checkbox"><span>KILLCAM</span></label><label class="chk" title="Goes fullscreen and keeps keys like Ctrl+W inside the game (Chrome / Edge)"><input id="kblock" type="checkbox"><span>FULLSCREEN · LOCK BROWSER SHORTCUTS</span></label></div>
       </div>
     </section>
   </div>
@@ -127,6 +127,7 @@
   <div id="actbar" style="display:none"><span id="act-label"></span><i id="act-fill"></i></div>
   <div id="money" style="display:none"></div>
   <div id="ggbar" style="display:none"></div>
+  <div id="killcam" style="display:none"></div>
   <div id="minimap"><canvas id="mm"></canvas><span class="mm-key">M</span></div>
   <div id="bigmap"><div class="bm-card"><div class="bm-head"><b>MAP</b><span class="mono">TEAMMATES · SPOTTED ENEMIES · DEATHS · FLAGS</span><span class="mono">M TO CLOSE</span></div><canvas id="bm"></canvas>
     <div class="bm-legend mono"><span><i class="lg you"></i>YOU</span><span><i class="lg ally"></i>TEAMMATE</span><span><i class="lg enemy"></i>SPOTTED ENEMY (1s)</span><span><i class="lg dead">✕</i>TEAMMATE DIED</span><span><i class="lg flag"></i>FLAG</span></div></div></div>

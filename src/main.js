@@ -21,7 +21,7 @@ const store = {
 const params = new URLSearchParams(location.search);
 const settings = {
   sens: store.get('sens', 1), fov: store.get('fov', 80), volume: store.get('volume', 0.6),
-  quality: store.get('quality', 'medium'), invert: store.get('invert', false), showFps: store.get('showFps', false),
+  quality: store.get('quality', 'medium'), invert: store.get('invert', false), showFps: store.get('showFps', false), killcam: store.get('killcam', true),
 };
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('test') });
@@ -190,6 +190,7 @@ async function enterLockedFullscreen() {
 }
 $('showfps').checked = settings.showFps; $('showfps').onchange = () => { settings.showFps = $('showfps').checked; store.set('showFps', settings.showFps); $('fps').style.display = settings.showFps ? '' : 'none'; };
 $('fps').style.display = settings.showFps ? '' : 'none';
+$('killcam-on').checked = settings.killcam; $('killcam-on').onchange = () => { settings.killcam = $('killcam-on').checked; store.set('killcam', settings.killcam); };
 $('invert').checked = settings.invert; $('invert').onchange = () => { settings.invert = $('invert').checked; store.set('invert', settings.invert); };
 
 // ---- loadout (non-economy modes)

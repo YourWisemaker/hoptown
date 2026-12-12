@@ -509,3 +509,20 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 #ggbar .gg-lad i.done { background: var(--k); border-color: var(--k); }
 #ggbar .gg-lad i.cur { background: var(--y); border-color: var(--k); animation: pulse .6s infinite alternate; }
 #ggbar .gg-pips { display: flex; gap: 3px; } #ggbar .gg-pips i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--k); } #ggbar .gg-pips i.on { background: var(--grn); }
+
+/* killcam */
+#killcam { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+#killcam .kc-bar { position: absolute; left: 0; right: 0; height: 9vh; background: #000; }
+#killcam .kc-bar.top { top: 0; animation: kcin .35s ease-out; } #killcam .kc-bar.bot { bottom: 0; animation: kcin .35s ease-out; }
+@keyframes kcin { from { height: 0; } }
+#killcam .kc-tag { position: absolute; top: calc(9vh + 14px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; background: var(--y); border: 3px solid var(--k); border-radius: 10px; padding: 6px 14px; box-shadow: 4px 4px 0 var(--k); white-space: nowrap; }
+#killcam .kc-tag b { font: 900 20px/1 system-ui, sans-serif; font-stretch: 120%; letter-spacing: 1px; }
+#killcam .kc-who { display: flex; align-items: center; gap: 7px; font: 700 14px 'Space Mono', monospace; }
+#killcam .kc-who .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--k); display: inline-block; }
+#killcam .kc-w { display: inline-flex; align-items: center; gap: 4px; } #killcam .kc-w svg { height: 13px; width: auto; max-width: 50px; fill: var(--k); }
+#killcam .kc-w em { font: 700 10px 'Space Mono', monospace; font-style: normal; background: #ff5a3c; color: #fff; border: 1.5px solid var(--k); border-radius: 4px; padding: 0 3px; }
+#killcam .kc-skip { position: absolute; bottom: calc(9vh + 12px); left: 50%; transform: translateX(-50%); color: #fff; font: 700 11px 'Space Mono', monospace; letter-spacing: 1.5px; text-shadow: 0 1px 0 #000; }
+#killcam .kc-skip kbd { background: #fff; color: var(--k); border-radius: 4px; padding: 0 5px; }
+#killcam .kc-slow { position: absolute; top: calc(9vh + 62px); left: 50%; transform: translateX(-50%); color: var(--y); font: 900 13px 'Space Mono', monospace; letter-spacing: 4px; opacity: 0; transition: opacity .2s; text-shadow: 0 1px 0 #000; }
+#killcam .kc-slow.on { opacity: 1; }
+#hud.kc #crosshair, #hud.kc #death, #hud.kc #prompt, #hud.kc #weapon, #hud.kc #abilities, #hud.kc #vitals, #hud.kc #streak, #hud.kc #ggbar, #hud.kc #killpop, #hud.kc #lowhp { visibility: hidden; }

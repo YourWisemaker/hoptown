@@ -207,6 +207,18 @@ export class Hud {
       : `<span class="off"></span><b>OFFLINE</b> ${bots} BOT${bots === 1 ? '' : 'S'} · ${String(difficulty).toUpperCase()}`);
   }
 
+  // killcam banner + letterbox; hides the live HUD while it plays
+  killcam(info) {
+    const el = $('killcam');
+    this._cls(this.el, 'kc', !!info);
+    if (!info) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    el.innerHTML = `<div class="kc-bar top"></div><div class="kc-bar bot"></div>
+      <div class="kc-tag"><b>${info.final ? 'FINAL KILLCAM' : 'KILLCAM'}</b><span class="kc-who"><i class="dot" style="background:${info.color}"></i>${esc(info.killer)}<span class="kc-w">${ICONS[info.weapon] || ''}${info.head ? '<em>HS</em>' : ''}</span></span></div>
+      <div class="kc-skip">${info.final ? '' : `<kbd>${esc(this.key('jump'))}</kbd> / CLICK TO SKIP`}</div><div class="kc-slow">SLOW-MO</div>`;
+  }
+  killcamSlow(on) { const el = document.querySelector('#killcam .kc-slow'); if (el) this._cls(el, 'on', on); }
+
   // gun game ladder: current gun, the next one and progress
   setGunGame(info) {
     const el = $('ggbar');

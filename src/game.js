@@ -7,6 +7,7 @@ import { Breakables } from './breakables.js';
 import { MODES, TEAMS, FLAG, other, resolveRules, applyTeamTheme } from './modes.js';
 import { GunGame } from './gungame.js';
 import { Infection } from './infection.js';
+import { Killcam } from './killcam.js';
 import { Minimap } from './minimap.js';
 import { makeMoveState, emptyInput, stepMovement, findFreeSpot } from './movement.js';
 import { Avatar } from './avatar.js';
@@ -67,6 +68,7 @@ export class Game {
     this.hud = new Hud();
     this.minimap = new Minimap(this);
     this.brk = new Breakables(this, this.map.breakables);
+    this.killcam = new Killcam(this);
 
     this.plant = MODES[this.mode].plant && this.map.plant ? new PlantMode(this) : null;
     this.panelOpen = null;
@@ -467,6 +469,7 @@ export class Game {
     p.yaw = Math.atan2(spot[0], spot[2]); // face roughly toward the centre
     p.pitch = 0;
     if (p.isLocal) {
+      this.killcam.stop();
       this.view.yaw = p.yaw; this.view.pitch = 0; this.view.recoil = 0;
       this.vm.setWeapon(p.weapon, true); this.vm.cancelReload(); this.vm._start('equip', 0.4);
       this.hud.setSlots(this.ownedWeapons(p));
@@ -623,6 +626,7 @@ export class Game {
       if (!t.isLocal) this.effects.blood(h.point, t.color);
       this.applyHit(p, t, Math.round(h.dmg), h.head, p.weapon);
     }
+    this.killcam.shot(p.id, from, ends, p.weapon);
     if (this.net && (p.isLocal || p.isBot)) this.net.send('shot', { id: p.id, o: from.map(r2), e: ends[0].map(r2), es: n > 1 ? ends.slice(1).map(e => e.map(r2)) : undefined, w: p.weapon });
     if (p.mag[p.weapon] <= 0) this.reload(p);
     return { target: first.target, head: first.head, point: first.point };
@@ -775,6 +779,8 @@ export class Game {
       if (STREAKS[k.streak]) { this.hud.announce(STREAKS[k.streak], `${k.streak} kill streak`); sfx.streak(); }
     }
     if (v.isLocal) { this.deathCam = { from: [...v.ms.pos], killer: k ? k.id : null, t: 0 }; }
+    this.killcam.noteKill(k ? k.id : null, v.id, msg.w, !!msg.h);
+    if (v.isLocal && k && !this.plant && this.settings.killcam !== false && this.match.phase === 'play') this.killcam.start(this.killcam.lastKill);
     this.minimap.onDeath(v, msg.p);
     if (this.plant) this.plant.onDeath(v, k, msg.w, msg.p);
     this.ctl('onDeath', v, k, msg);
@@ -981,6 +987,8 @@ export class Game {
       this.hud.announce('FIGHT!', this.teams ? `${TEAMS[this.local.team || 'A'].name} · ${goal}` : goal.charAt(0).toUpperCase() + goal.slice(1));
     }
     if (ph === 'end') {
+      const lk = this.killcam.lastKill;
+      if (lk && this.settings.killcam !== false && this.time - lk.t < 15) this.killcam.start(lk, true);
       if (this.teams) {
         const t = this.match.winnerTeam;
         this.hud.announce(t ? (t === this.local.team ? 'YOUR TEAM WINS!' : `${TEAMS[t].name} WINS`) : 'DRAW', `Round ${this.match.round}`);
@@ -1125,6 +1133,7 @@ export class Game {
       this.effects.muzzleFlash(d.o, W.heavy || d.es ? 0.8 : 0.5);
       if (p.avatar) p.avatar.shoot();
       const ends = [d.e, ...(d.es || [])];
+      this.killcam.shot(d.id, d.o, ends, d.w);
       ends.forEach((e, i) => {
         if (!d.es || i % 2 === 0) this.effects.tracer(d.o, e, d.es ? 0.6 : 1);
         const dx = e[0] - d.o[0], dy = e[1] - d.o[1], dz = e[2] - d.o[2], dl = Math.hypot(dx, dy, dz) || 1;
@@ -1405,6 +1414,7 @@ export class Game {
       this.view.recoil *= Math.exp(-dt * 0.6);
       this.view.recoilYaw *= Math.exp(-dt * 0.6);
     }
+    if (this.killcam.active && !this.killcam.active.final && !L.alive && (pressed.has('Space') || inp.clickL)) { this.killcam.skip(); inp.clickL = false; }
     if (pressed.has('KeyH')) { this.helpShown = !this.helpShown; this.helpUntil = Infinity; }
     if (pressed.has('KeyM')) this.minimap.toggle();
     if (L.afk && (pressed.has('Enter') || pressed.has('NumpadEnter'))) this.requestAfk(L.id, false);
@@ -1432,7 +1442,7 @@ export class Game {
       if (!p.isLocal) p.bloom = Math.max(0, p.bloom - dt * 0.1);
       const mhp = p.maxHp || PLAYER.maxHealth;
       if (p.alive && !this.plant && this.time - p.lastHurt > PLAYER.regenDelay && p.hp < mhp) p.hp = Math.min(mhp, p.hp + PLAYER.regenRate * dt);
-      if (!p.alive && this.match.phase !== 'end' && (this.time >= p.respawnAt || this.match.phase === 'warmup')) this.spawn(p);
+      if (!p.alive && this.match.phase !== 'end' && (this.time >= p.respawnAt || this.match.phase === 'warmup') && !(p.isLocal && this.killcam.active && this.match.phase === 'play')) this.spawn(p);
     }
 
     // --- fixed-step simulation
@@ -1497,16 +1507,19 @@ export class Game {
       if (!this._lastPing || this.time - this._lastPing > 2) { this._lastPing = this.time; this.net.send('ping', now()); }
     }
 
-    // --- remote interpolation + avatars
+    // --- remote interpolation + avatars (the killcam poses them itself while it plays)
+    const kcDrive = !!(this.killcam.active && this.killcam.active.wait <= 0);
     for (const p of this.players.values()) {
       if (p.isLocal) continue;
       if (!p.ms) this._interpRemote(p);
+      if (kcDrive) continue;
       const pos = this.posOf(p);
       const vel = p.ms ? p.ms.vel : p.rvel;
       const air = p.ms ? !p.ms.onGround : !p.rg;
       p.avatar.update(dt, { pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, alive: p.alive, weapon: p.weapon });
     }
 
+    this.killcam.record();
     this._updateCamera(dt, mdx, mdy);
     this.effects.update(dt, this.camera.position);
     this.brk.update(dt);
@@ -1548,7 +1561,9 @@ export class Game {
   _updateCamera(dt, mdx, mdy) {
     const L = this.local, v = this.view, cam = this.camera;
     const baseFov = this.settings.fov || 75;
-    if (L.alive) {
+    this.kcDriving = false;
+    if (this.killcam.active && this.killcam.update(dt, cam) === true) { this.kcDriving = true; this.scoped = false; }
+    else if (L.alive) {
       const a = this.acc / SIM_DT;
       const p = [0, 1, 2].map(i => L.prevPos[i] + (L.ms.pos[i] - L.prevPos[i]) * a);
       v.eyeH = v.eyeH ?? PLAYER.eye;
@@ -1686,7 +1701,7 @@ export class Game {
     if (this.match.phase === 'warmup') h.center(Math.ceil(this.match.t) > 0 ? String(Math.ceil(this.match.t)) : '');
     else h.center('');
     if (this.match.phase === 'warmup' && this._lastTick !== Math.ceil(this.match.t)) { this._lastTick = Math.ceil(this.match.t); if (this._lastTick > 0) sfx.tick(); }
-    const showSb = keys.has('Tab') || this.match.phase === 'end';
+    const showSb = keys.has('Tab') || (this.match.phase === 'end' && !this.kcDriving && !(this.killcam.active && this.killcam.active.final));
     if (showSb) {
       const w = this.match.winner && this.players.get(this.match.winner);
       const gg = this.modeCtl instanceof GunGame ? this.modeCtl : null;
@@ -1719,10 +1734,11 @@ export class Game {
     r.autoClear = false;
     r.clear();
     r.render(this.scene, this.camera);
-    if (this.local.alive && !this.scoped) { r.clearDepth(); r.render(this.vm.scene, this.vm.camera); }
+    if (this.local.alive && !this.scoped && !this.kcDriving) { r.clearDepth(); r.render(this.vm.scene, this.vm.camera); }
   }
 
   dispose() {
+    this.killcam.dispose(); this.hud.killcam(null);
     if (this.minimap) this.minimap.toggle(false);
     if (this.net) this.net.leave();
     this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
